@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import { MathUtils, Quaternion, Vector2, Vector3 } from 'three';
 import { gameInput } from '../systems/gameInput';
-import { playGunshot, playHorn, playImpact, updateEngineSound } from '../systems/audio';
+import { playHorn, playImpact, updateEngineSound } from '../systems/audio';
+import { playWeaponShot } from '../systems/sound';
 import { hitCombatTarget } from '../systems/combatTargets';
 import { useGameStore } from '../state';
 
@@ -114,7 +115,7 @@ export function Vehicle() {
     if (gameInput.fire && fireCooldown.current === 0 && store.missionPhase === 'shootout' && store.spendAmmo()) {
       raycaster.setFromCamera(new Vector2(0, 0), camera);
       if (hitCombatTarget(raycaster)) playImpact();
-      playGunshot(); fireCooldown.current = 0.24;
+      playWeaponShot('pistol', 0.8); fireCooldown.current = 0.24;
     }
   });
 

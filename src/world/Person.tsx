@@ -2,6 +2,8 @@ import { useMemo, useRef, useState, type MutableRefObject, type RefObject } from
 import { useFrame, useThree } from '@react-three/fiber';
 import { DoubleSide, LatheGeometry, MathUtils, Vector2, Vector3, type Group } from 'three';
 import { gameInput } from '../systems/gameInput';
+import { MUZZLE_Z, WeaponModel } from './WeaponModel';
+import type { WeaponId } from '../data/weapons';
 
 export type Hair = 'none' | 'short' | 'long' | 'bun' | 'curly' | 'cap' | 'police-cap' | 'beanie';
 export type Outfit = 'casual' | 'uniform' | 'suit' | 'vest' | 'hoodie' | 'dress';
@@ -55,7 +57,7 @@ function Hand({ side, color, near }: { side: -1 | 1; color: string; near: boolea
 
 /** Figura humana procedural com anatomia articulada: pedestres, policiais, bandidos e personagens da história. Pés em y = 0. */
 type Aim = MutableRefObject<boolean>; type LookRef = MutableRefObject<{ yaw: number; pitch: number }>;
-export function Person({ look, motion, aim, muzzleRef, lookRef, punch }: { look: PersonLook; motion?: MutableRefObject<Motion>; aim?: Aim; muzzleRef?: RefObject<Group | null>; lookRef?: LookRef; punch?: MutableRefObject<number> }) {
+export function Person({ look, motion, aim, muzzleRef, lookRef, punch, weapon }: { weapon?: { id: WeaponId; skin: string }; look: PersonLook; motion?: MutableRefObject<Motion>; aim?: Aim; muzzleRef?: RefObject<Group | null>; lookRef?: LookRef; punch?: MutableRefObject<number> }) {
   const { skin, top, bottom = '#2d333a', shoes = '#151719', hair = 'short', hairColor = '#2b211c', outfit = 'casual', shortSleeves, glasses, badge, tie, mask, backpack, armed, scale = 1, width = 1, build = 'male' } = look;
   const root = useRef<Group>(null); const bodyRef = useRef<Group>(null); const headRef = useRef<Group>(null);
   const hipL = useRef<Group>(null); const hipR = useRef<Group>(null); const kneeL = useRef<Group>(null); const kneeR = useRef<Group>(null);
@@ -91,7 +93,7 @@ export function Person({ look, motion, aim, muzzleRef, lookRef, punch }: { look:
     const flex = (offset: number) => (move ? Math.max(0, Math.cos(phase + offset)) * amp * 1.7 + amp * 0.1 : 0.04);
     set(hipL, -stride(0)); set(hipR, -stride(Math.PI)); set(kneeL, flex(0)); set(kneeR, flex(Math.PI));
     const armedNow = aim ? aim.current : Boolean(armed);
-    if (pistol.current) pistol.current.visible = armedNow;
+    if (pistol.current) pistol.current.visible = armedNow && weapon?.id !== 'fist';
     if (punch && punch.current > 0) { set(shoulderR, -1.55, -0.02); set(elbowR, -0.05); set(shoulderL, 0.5, 0.2); set(elbowL, -0.6); }
     else if (armedNow) { set(shoulderR, -1.32, -0.04); set(elbowR, -0.22); set(shoulderL, -1.18, 0.34); set(elbowL, -0.65); }
     else {
@@ -129,9 +131,10 @@ export function Person({ look, motion, aim, muzzleRef, lookRef, punch }: { look:
       <mesh castShadow position-y={-0.13}><cylinderGeometry args={[0.043, 0.032, 0.26, 12]} /><meshStandardMaterial color={longSleeve ? sleeveColor : skin} roughness={longSleeve ? 0.88 : 0.72} /></mesh>
       <Hand side={side} color={handColor} near={near} />
       {(armed || aim) && side === 1 && <group ref={pistol} position={[0, -0.34, 0.01]}>
-        <mesh castShadow position={[0, -0.04, 0.012]}><boxGeometry args={[0.03, 0.17, 0.05]} /><meshStandardMaterial color="#17191a" metalness={0.6} roughness={0.4} /></mesh>
-        <mesh castShadow position={[0, 0.02, 0.045]} rotation-x={0.2}><boxGeometry args={[0.028, 0.045, 0.05]} /><meshStandardMaterial color="#17191a" metalness={0.5} roughness={0.5} /></mesh>
-        {muzzleRef && <group ref={muzzleRef} visible={false} position={[0, -0.16, 0.012]}><pointLight color="#ffbf5e" intensity={3.2} distance={2.4} /><mesh><sphereGeometry args={[0.05, 8, 6]} /><meshBasicMaterial color="#fff0b0" /></mesh></group>}
+        {weapon ? <group rotation-x={Math.PI / 2} position={[0, 0.03, 0]}><WeaponModel id={weapon.id} skin={weapon.skin} /></group> : <>
+          <mesh castShadow position={[0, -0.04, 0.012]}><boxGeometry args={[0.03, 0.17, 0.05]} /><meshStandardMaterial color="#17191a" metalness={0.6} roughness={0.4} /></mesh>
+          <mesh castShadow position={[0, 0.02, 0.045]} rotation-x={0.2}><boxGeometry args={[0.028, 0.045, 0.05]} /><meshStandardMaterial color="#17191a" metalness={0.5} roughness={0.5} /></mesh></>}
+        {muzzleRef && <group ref={muzzleRef} visible={false} position={[0, weapon ? 0.03 - MUZZLE_Z[weapon.id] : -0.16, 0.012]}><pointLight color="#ffbf5e" intensity={3.2} distance={2.4} /><mesh><sphereGeometry args={[0.05, 8, 6]} /><meshBasicMaterial color="#fff0b0" /></mesh></group>}
       </group>}
     </group>
   </group>;

@@ -10,6 +10,7 @@ type SaveData = {
   alertLevel: number; playerHealth: number; playerArmor: number; playerAmmo: number; playerPosition: [number, number];
   missionPhase: MissionPhase; missionText: string; enemiesRemaining: number; cameraMode: 'first' | 'third'; audioEnabled: boolean; timeOfDay: 'day' | 'night'; weather: 'clear' | 'rain';
   quests: QuestProgress[]; trackedQuestId: QuestId | null;
+  wallet?: number; profile?: ReturnType<typeof useGameStore.getState>['profile']; stats?: ReturnType<typeof useGameStore.getState>['stats']; ownedOutfits?: string[]; weapons?: { weapon: string; mags: Record<string, number>; reserves: Record<string, number>; skins: Record<string, string>; ownedSkins: string[] };
 };
 
 export function saveGame() {
@@ -20,6 +21,8 @@ export function saveGame() {
     playerPosition: state.playerPosition, missionPhase: state.missionPhase, missionText: state.missionText,
     enemiesRemaining: state.enemiesRemaining, cameraMode: state.cameraMode, audioEnabled: state.audioEnabled, timeOfDay: state.timeOfDay, weather: state.weather,
     quests: state.quests, trackedQuestId: state.trackedQuestId,
+    wallet: state.wallet, profile: state.profile, stats: state.stats, ownedOutfits: state.ownedOutfits,
+    weapons: { weapon: state.weapon, mags: state.mags, reserves: state.reserves, skins: state.skins, ownedSkins: state.ownedSkins },
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(data));
 }
@@ -45,10 +48,12 @@ export function loadGame() {
       corruption: Math.min(100, Math.max(0, data.corruption!)), legalAssets: Math.max(0, data.legalAssets!),
       suspiciousAssets: Math.max(0, data.suspiciousAssets!), reputation: Math.min(100, Math.max(0, data.reputation!)),
       alertLevel: Math.min(5, Math.max(0, data.alertLevel!)) as AlertLevel,
-      playerHealth: Math.min(100, Math.max(0, data.playerHealth!)), playerAmmo: Math.min(12, Math.max(0, data.playerAmmo!)),
+      playerHealth: Math.min(100, Math.max(0, data.playerHealth!)), 
       missionPhase: data.missionPhase!, missionText: data.missionText ?? store.missionText, enemiesRemaining: Math.max(0, data.enemiesRemaining!),
       cameraMode: data.cameraMode!, audioEnabled: data.audioEnabled, timeOfDay: data.timeOfDay ?? 'day', weather: data.weather ?? 'clear', playerArmor: Math.max(0, Math.min(100, data.playerArmor ?? 100)), isDriving: false,
     });
+    store.restoreProfile({ wallet: typeof data.wallet === 'number' && Number.isFinite(data.wallet) ? Math.max(0, Math.floor(data.wallet)) : undefined, profile: data.profile, stats: data.stats, ownedOutfits: Array.isArray(data.ownedOutfits) ? data.ownedOutfits : undefined });
+    if (data.weapons) store.restoreWeapons(data.weapons as Parameters<typeof store.restoreWeapons>[0]);
     if (Array.isArray(data.quests)) {
       const safeQuests: QuestProgress[] = data.quests.flatMap((entry) => {
         if (!entry || !QUESTS.some((quest) => quest.id === entry.id) || !['available', 'active', 'complete'].includes(entry.status) || !Number.isFinite(entry.progress)) return [];

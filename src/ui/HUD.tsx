@@ -4,6 +4,8 @@ import { MiniMap } from './MiniMap';
 import { getControllerLabel, getControllerSettings } from '../systems/controllerSettings';
 import { QUESTS, type QuestId } from '../state/slices/questSlice';
 import { Phone } from './Phone';
+import { WeaponWheel } from './WeaponWheel';
+import { WEAPONS } from '../data/weapons';
 
 function QuestBoard({ onAccept }: { onAccept: (id: QuestId) => void }) {
   const quests = useGameStore((state) => state.quests);
@@ -63,7 +65,7 @@ export function HUD({ onDonate, onMissionStart, onPause, onToggleCamera, onAccep
   const wallet = useGameStore((state) => state.wallet); const waypoint = useGameStore((state) => state.waypoint); const playerPos = useGameStore((state) => state.playerPosition);
   const health = useGameStore((state) => state.playerHealth);
   const armor = useGameStore((state) => state.playerArmor);
-  const ammo = useGameStore((state) => state.playerAmmo);
+  const ammo = useGameStore((state) => state.playerAmmo); const weaponId = useGameStore((state) => state.weapon); const reserve = useGameStore((state) => state.reserves[state.weapon]); const reloading = useGameStore((state) => state.reloading); const weaponDef = WEAPONS[weaponId];
   const controllerName = useGameStore((state) => state.controllerName);
   const controllerConnected = useGameStore((state) => state.controllerConnected);
   const inputDevice = useGameStore((state) => state.inputDevice);
@@ -90,7 +92,7 @@ export function HUD({ onDonate, onMissionStart, onPause, onToggleCamera, onAccep
   const buttonName = inputDevice === 'gamepad' ? controllerLabel === 'PlayStation' ? '△' : 'Y' : 'E';
 
   return <>
-    <aside className={`wanted-status ${alert ? '' : 'is-calm'}`} aria-label="Nível de alerta"><span>{alert ? 'PROCURADO' : 'CIDADE EM PAZ'}</span><strong>{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < alert ? 'star-on' : ''}>★</i>)}</strong><b className="ammo-readout">▣ {ammo}{missionPhase === 'shootout' && <small>· {enemies} ALVOS</small>}</b></aside>
+    <aside className={`wanted-status ${alert ? '' : 'is-calm'}`} aria-label="Nível de alerta"><span>{alert ? 'PROCURADO' : 'CIDADE EM PAZ'}</span><strong>{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < alert ? 'star-on' : ''}>★</i>)}</strong><button className="ammo-readout weapon-chip" onClick={() => useGameStore.getState().cycleWeapon(1)} title="Trocar de arma (Tab, 1–4, roda do mouse)">{weaponDef.name}{weaponDef.kind !== 'melee' && <b> {reloading ? 'recarregando…' : `${ammo} / ${reserve}`}</b>}{missionPhase === 'shootout' && <small>· {enemies} ALVOS</small>}</button></aside>
     <nav className="gta-actions" aria-label="Ações do jogo">
       <button className="hud-icon" title="Celular (P)" aria-label="Abrir celular" onClick={() => useGameStore.getState().togglePhone()}>☎</button>
       <button className="hud-icon" title="Trabalhos (J / direcional para cima)" aria-label="Abrir trabalhos" onClick={() => useGameStore.getState().toggleQuestBoard()}>☷</button>
@@ -117,6 +119,7 @@ export function HUD({ onDonate, onMissionStart, onPause, onToggleCamera, onAccep
     {prompt && <div className="interact-prompt"><kbd>{isInside || inputDevice !== 'gamepad' ? 'E' : buttonName}</kbd>{prompt}</div>}
     {showQuestBoard && <QuestBoard onAccept={onAcceptQuest} />}
     <Phone />
+    <WeaponWheel />
     {!isInside && missionPhase === 'available' && phaseQuest?.status === 'available' && <button className="minimal-mission-offer" onClick={onMissionStart}>Aceitar ocorrência <kbd>{inputDevice === 'gamepad' ? 'Y / △' : 'E'}</kbd></button>}
   </>;
 }

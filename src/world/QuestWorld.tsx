@@ -3,7 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import { Quaternion, Vector3, type Group, type Mesh } from 'three';
 import { consumeInteraction, gameInput } from '../systems/gameInput';
 import { registerCombatTarget, unregisterCombatTarget } from '../systems/combatTargets';
-import { playGunshot, playImpact } from '../systems/audio';
+import { playImpact } from '../systems/audio';
+import { playEnemyShot } from '../systems/sound';
 import { setHint } from '../systems/hints';
 import { ambush, talkHandlers } from '../systems/questTalk';
 import { useGameStore } from '../state';
@@ -36,7 +37,7 @@ function Thug({ index, spawn }: { index: number; spawn: [number, number] }) {
     group.rotation.y = Math.atan2(direction.current.x, direction.current.z);
     attack.current -= delta;
     if (distance < 18 && attack.current <= 0) {
-      attack.current = 1.7 + index * 0.25; playGunshot(); if (distance < 15) { useGameStore.getState().damagePlayer(6); playImpact(); }
+      attack.current = 1.7 + index * 0.25; playEnemyShot(group.position.x, group.position.z); if (distance < 15) { useGameStore.getState().damagePlayer(6); playImpact(); }
       tracerTime.current = 0.12;
       if (tracer.current) { tracer.current.visible = true; const ray = direction.current.clone().normalize(); tracer.current.position.set(ray.x * distance / 2, 1.05, ray.z * distance / 2); quaternion.current.setFromUnitVectors(new Vector3(0, 1, 0), ray); tracer.current.quaternion.copy(quaternion.current); tracer.current.scale.y = distance; }
     }

@@ -110,3 +110,9 @@ No mapa da pausa: clique para marcar um destino, botão direito (ou X) remove, a
 - Estádio Aurora (leste) e mansão do secretário (oeste), ruas com palmeiras, postes, faixas de pedestre e vegetação.
 - Missões: Disfarce, Jogo marcado (cambista e emboscada) e Mansão Brandão (infiltração, cofre e fotos), além da perseguição ao Tavinho.
 - Online: chat de texto (T), voz (V), frases rápidas no controle, amigos no minimapa e no mapa.
+
+## Armas
+- **Tab** (segure) ou **LB** (segure) abre a roda de armas. Solte para equipar. Teclas **1** a **4** e a **roda do mouse** também trocam.
+- 3 armas com 3 skins cada (Vesper, Brisa e Aurora AK) e punhos. Skins e munição são comprados em Pausa → **Armas**.
+- Cada arma tem dano, cadência, dispersão e coice próprios. O fuzil é automático e perde precisão se você segurar o gatilho.
+- Veja `AUDIO.md` para trocar os sons e `VOZES/VOZES.md` para as vozes dos personagens.

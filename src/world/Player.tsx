@@ -4,7 +4,11 @@ import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/r
 import { MathUtils, type Group, type Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { gameInput } from '../systems/gameInput';
 import { hitCombatTarget, hitNearestCombatTarget } from '../systems/combatTargets';
-import { playFootstep, playGunshot, playImpact } from '../systems/audio';
+import { playFootstep } from '../systems/audio';
+import { playCasing, playEmptyClick, playImpactKind, playStep, playWeaponReload, playWeaponShot } from '../systems/sound';
+import { emitShot } from '../systems/fx';
+import { WEAPONS } from '../data/weapons';
+import { MUZZLE_Z, WeaponModel } from './WeaponModel';
 import { useGameStore } from '../state';
 import { newMotion, Person } from './Person';
 
@@ -13,6 +17,8 @@ export function Player() {
   const modelRef = useRef<Group>(null);
   const motion = useRef(newMotion()); const aimRef = useRef(false); const lookRef = useRef({ yaw: 0, pitch: 0 }); const meleeTimer = useRef(0);
   const look = useGameStore((state) => state.profile.look);
+  const weaponId = useGameStore((state) => state.weapon); const weaponSkin = useGameStore((state) => state.skins[state.weapon]);
+  const heat = useRef(0); const wasFire = useRef(false); const wasReloading = useRef(false);
   const firstPersonWeapon = useRef<Group>(null);
   const muzzleFlash = useRef<Group>(null);
   const firstPersonFlash = useRef<Group>(null);
@@ -71,7 +77,7 @@ export function Player() {
 
     const moving = strength > 0.05 && body.translation().y < 1.02;
     gait.current += dt * (gameInput.run ? 12 : 8.4) * strength;
-    motion.current.speed = moving ? (gameInput.run ? 1.8 : 1) * strength : 0; aimRef.current = gameInput.aim; meleeTimer.current = Math.max(0, meleeTimer.current - dt);
+    motion.current.speed = moving ? (gameInput.run ? 1.8 : 1) * strength : 0; aimRef.current = gameInput.aim && useGameStore.getState().weapon !== 'fist'; meleeTimer.current = Math.max(0, meleeTimer.current - dt);
     if (modelRef.current && (strength > 0.03 || gameInput.aim)) {
       const heading = gameInput.aim ? yaw.current : Math.atan2(movement.current.x, movement.current.z);
       const deltaYaw = Math.atan2(Math.sin(heading - modelRef.current.rotation.y), Math.cos(heading - modelRef.current.rotation.y));
@@ -82,7 +88,7 @@ export function Player() {
     lookRef.current.yaw = yaw.current - (modelRef.current?.rotation.y ?? yaw.current); lookRef.current.pitch = pitch.current;
     if (moving) {
       footstepClock.current += dt;
-      if (footstepClock.current > (gameInput.run ? 0.34 : 0.49)) { playFootstep(gameInput.run); footstepClock.current = 0; }
+      if (footstepClock.current > (gameInput.run ? 0.34 : 0.49)) { playStep(gameInput.run, Math.abs(body.translation().x) > 92 && Math.abs(body.translation().x) < 196 ? 'grass' : 'asphalt', playFootstep); footstepClock.current = 0; }
     } else footstepClock.current = Math.min(footstepClock.current, 0.18);
 
     const position = body.translation();
@@ -103,7 +109,7 @@ export function Player() {
     if (store.playerHealth <= 0) {
       const [safeX, safeZ] = lastSafePosition.current;
       body.setTranslation({ x: safeX, y: 0.92, z: safeZ }, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      store.restorePlayer(); store.reloadAmmo(); store.resetMission(); store.restorePlayerAt(safeX, safeZ);
+      store.restorePlayer(); store.refillAllAmmo(); store.resetMission(); store.restorePlayerAt(safeX, safeZ);
       store.setQuestProgress('contracts', 1);
     }
     if (modelRef.current) modelRef.current.visible = cameraMode === 'third';
@@ -150,24 +156,37 @@ export function Player() {
     mapClock.current += dt;
     if (mapClock.current > 0.12) { store.setPlayerPosition(position.x, position.z); store.setPlayerYaw(yaw.current); mapClock.current = 0; }
     fireCooldown.current = Math.max(0, fireCooldown.current - dt);
-    if (gameInput.fire && fireCooldown.current === 0 && store.spendAmmo()) {
-      raycaster.setFromCamera(new Vector2(0, 0), camera);
-      const hitTarget = hitCombatTarget(raycaster);
-      raycaster.far = 120;
-      const surfaceHit = raycaster.intersectObjects(scene.children, true).find((hit) => {
-        if (hit.distance < 0.45) return false;
-        for (let node = hit.object; node; node = node.parent!) if (node === modelRef.current || node === firstPersonWeapon.current || node === impactFlash.current) return false;
-        return true;
-      });
-      if (surfaceHit && impactFlash.current) {
-        const bodyPosition = body.translation();
-        impactFlash.current.position.set(surfaceHit.point.x - bodyPosition.x, surfaceHit.point.y - bodyPosition.y, surfaceHit.point.z - bodyPosition.z);
-        impactFlash.current.visible = true; impactTimer.current = 0.075; playImpact();
-      } else if (hitTarget) playImpact();
-      playGunshot(); store.markShot(); fireCooldown.current = 0.22; muzzleTimer.current = 0.055; recoil.current = -0.04;
+    const def = WEAPONS[store.weapon]; heat.current = Math.max(0, heat.current - dt * 1.8);
+    if (store.reloading && !wasReloading.current) playWeaponReload(def.kind === 'melee' ? 'pistol' : def.kind);
+    wasReloading.current = store.reloading;
+    const trigger = gameInput.fire && !store.wheelOpen && def.kind !== 'melee'; const pressed = trigger && !wasFire.current; wasFire.current = gameInput.fire;
+    if (trigger && fireCooldown.current === 0 && (def.auto || pressed) && !store.reloading) {
+      if (!store.spendAmmo()) {
+        if (pressed) { playEmptyClick(); if (store.reserves[store.weapon] > 0) store.reloadAmmo(); else store.showNotice('Sem munição. Compre mais no menu de pausa, na aba Armas.'); }
+        fireCooldown.current = 0.25;
+      } else {
+        const spread = (def.spread + heat.current * 0.022 + (moving ? 0.009 : 0)) * (gameInput.aim ? 0.45 : 1);
+        raycaster.far = def.range; raycaster.setFromCamera(new Vector2((Math.random() - 0.5) * spread * 2, (Math.random() - 0.5) * spread * 2), camera);
+        const ray = raycaster.ray.clone(); let hitTarget = false;
+        for (let i = 0; i < def.damage; i++) hitTarget = hitCombatTarget(raycaster) || hitTarget;
+        const surfaceHit = raycaster.intersectObjects(scene.children, true).find((hit) => {
+          if (hit.distance < 0.45) return false;
+          for (let node = hit.object; node; node = node.parent!) if (node === modelRef.current || node === firstPersonWeapon.current || node === impactFlash.current || node.type === 'Points' || node.userData.fx) return false;
+          return true;
+        });
+        const end = surfaceHit ? surfaceHit.point.clone() : ray.origin.clone().addScaledVector(ray.direction, Math.min(def.range, 80));
+        const right = new Vector3().crossVectors(ray.direction, new Vector3(0, 1, 0)).normalize();
+        const from = camera.position.clone().addScaledVector(ray.direction, 0.9).addScaledVector(right, 0.28).add(new Vector3(0, -0.2, 0));
+        const kind = def.kind as 'pistol' | 'revolver' | 'rifle';
+        emitShot({ from, to: end, hit: hitTarget ? 'flesh' : surfaceHit ? 'hard' : 'none', kind, casing: kind !== 'revolver' });
+        if (hitTarget || surfaceHit) playImpactKind(hitTarget ? 'flesh' : 'hard', [end.x, end.y, end.z]);
+        playWeaponShot(kind); if (kind !== 'revolver') playCasing();
+        store.markShot(); fireCooldown.current = def.cooldown; muzzleTimer.current = 0.06; recoil.current = -def.recoil; heat.current = Math.min(1, heat.current + (def.auto ? 0.1 : 0.05));
+        if (store.mags[store.weapon] <= 1 && store.reserves[store.weapon] > 0) window.setTimeout(() => useGameStore.getState().reloadAmmo(), 350);
+      }
     }
     if (gameInput.meleePressed && fireCooldown.current === 0) {
-      if (hitNearestCombatTarget(new Vector3(position.x, position.y + 0.9, position.z), 2.4)) playImpact();
+      if (hitNearestCombatTarget(new Vector3(position.x, position.y + 0.9, position.z), 2.4)) playImpactKind('flesh');
       fireCooldown.current = 0.45; meleeTimer.current = 0.3;
     }
     if (gameInput.vehiclePressed) {
@@ -178,12 +197,11 @@ export function Player() {
 
   return <RigidBody ref={bodyRef} colliders={false} mass={1} enabledRotations={[false, false, false]} position={[0, 0.92, -8]} linearDamping={0}>
     <CapsuleCollider args={[0.55, 0.34]} friction={0.1} />
-    <group ref={modelRef}><group position-y={-0.89}><Person look={look} motion={motion} aim={aimRef} muzzleRef={muzzleFlash} lookRef={lookRef} punch={meleeTimer} /></group></group>
+    <group ref={modelRef}><group position-y={-0.89}><Person look={look} weapon={{ id: weaponId, skin: weaponSkin }} motion={motion} aim={aimRef} muzzleRef={muzzleFlash} lookRef={lookRef} punch={meleeTimer} /></group></group>
     <group ref={firstPersonWeapon} visible={false} position={[0, 0.45, 0]}>
-      <mesh castShadow position={[0.36, 0.08, 0.35]}><boxGeometry args={[0.1, 0.1, 0.38]} /><meshStandardMaterial color="#171b1c" metalness={0.55} roughness={0.45} /></mesh>
-      <mesh castShadow position={[0.36, -0.08, 0.19]} rotation-x={-0.2}><boxGeometry args={[0.1, 0.2, 0.12]} /><meshStandardMaterial color="#171b1c" roughness={0.8} /></mesh>
+      {weaponId !== 'fist' && <group position={[0.34, -0.02, 0.3]} scale={1.9}><WeaponModel id={weaponId} skin={weaponSkin} /></group>}
       <mesh castShadow position={[0.47, -0.02, 0.09]} rotation-x={-0.2}><capsuleGeometry args={[0.1, 0.45, 4, 7]} /><meshStandardMaterial color="#225b8d" /></mesh>
-      <group ref={firstPersonFlash} visible={false} position={[0.36, 0.08, 0.57]}><pointLight color="#ffc468" intensity={3} distance={2} /><mesh><sphereGeometry args={[0.07, 7, 5]} /><meshBasicMaterial color="#fff0b0" /></mesh></group>
+      <group ref={firstPersonFlash} visible={false} position={[0.34, 0.05, 0.3 + MUZZLE_Z[weaponId] * 1.9]}><pointLight color="#ffc468" intensity={3} distance={2} /><mesh><sphereGeometry args={[0.07, 7, 5]} /><meshBasicMaterial color="#fff0b0" /></mesh></group>
     </group>
     <mesh ref={impactFlash} visible={false} castShadow={false}><sphereGeometry args={[0.075, 7, 5]} /><meshStandardMaterial color="#ffb35d" emissive="#e46d24" emissiveIntensity={3.2} /></mesh>
   </RigidBody>;

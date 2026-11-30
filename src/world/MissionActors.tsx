@@ -4,7 +4,8 @@ import { type Group, type Mesh, Quaternion, Vector3 } from 'three';
 import { consumeInteraction, gameInput } from '../systems/gameInput';
 import { registerCombatTarget, unregisterCombatTarget } from '../systems/combatTargets';
 import { useGameStore } from '../state';
-import { playGunshot, playImpact } from '../systems/audio';
+import { playImpact } from '../systems/audio';
+import { playEnemyShot } from '../systems/sound';
 import { ENEMY_LOOKS, lookOf } from '../data/story';
 import { newMotion, Person } from './Person';
 
@@ -129,7 +130,7 @@ export function FactionEnemy({ index }: { index: number }) {
     attack.current -= delta;
     if (distance < 17 && attack.current <= 0) {
       attack.current = 1.8 + index * 0.2;
-      playGunshot();
+      playEnemyShot(group.position.x, group.position.z);
       if (distance < 15) { useGameStore.getState().damagePlayer(7); playImpact(); }
       tracerTime.current = 0.12;
       if (tracer.current) {

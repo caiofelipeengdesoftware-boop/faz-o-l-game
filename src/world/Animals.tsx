@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { consumeInteraction, gameInput } from '../systems/gameInput';
 import { useGameStore } from '../state';
+import { playCatMeow, playDogBark } from '../systems/sound';
 
 type AnimalData = { name: string; kind: 'cachorro' | 'gato'; x: number; z: number; color: string; speed: number };
 const ANIMALS: AnimalData[] = [
@@ -15,8 +16,8 @@ const ANIMALS: AnimalData[] = [
 
 function AmbientAnimal({ animal, index }: { animal: AnimalData; index: number }) {
   const root = useRef<Group>(null);
-  const gait = useRef<Group>(null);
-  useFrame((state) => {
+  const gait = useRef<Group>(null); const nextBark = useRef(3 + index * 2.5);
+  useFrame((state, delta) => {
     const group = root.current;
     if (!group) return;
     const phase = state.clock.elapsedTime * animal.speed + index * 1.7;
@@ -24,6 +25,7 @@ function AmbientAnimal({ animal, index }: { animal: AnimalData; index: number })
     group.position.z = animal.z + Math.sin(phase) * 2.2;
     group.rotation.y = Math.atan2(-Math.sin(phase), -Math.cos(phase));
     if (gait.current) gait.current.position.y = Math.sin(phase * 8) * 0.045;
+    if (gameInput.enabled) { nextBark.current -= delta; if (nextBark.current <= 0) { const [px, pz] = useGameStore.getState().playerPosition; const d = Math.hypot(px - group.position.x, pz - group.position.z); nextBark.current = (d < 14 ? 3 : 8) + Math.random() * 9; if (d < 55) { if (animal.kind === 'cachorro') playDogBark(group.position.x, group.position.z); else if (Math.random() < 0.4) playCatMeow(group.position.x, group.position.z); } } }
     if (gameInput.enabled && gameInput.interactPressed) {
       const [px, pz] = useGameStore.getState().playerPosition;
       if (Math.hypot(px - group.position.x, pz - group.position.z) < 2.2 && consumeInteraction()) useGameStore.getState().showCharacterDialogue(animal.name, animal.kind === 'cachorro' ? 'O cachorro abana o rabo e se aproxima com curiosidade.' : 'O gato observa você por um instante e ronrona baixinho.');

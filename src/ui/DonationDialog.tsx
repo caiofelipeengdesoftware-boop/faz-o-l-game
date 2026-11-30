@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { useState } from 'react';
 
 const PIX_KEY = '67152258000184';
 
 export function DonationDialog({ onClose }: { onClose: () => void }) {
+  useEffect(() => { const back = () => onClose(); window.addEventListener('pad:back', back); return () => window.removeEventListener('pad:back', back); }, [onClose]);
   const [copied, setCopied] = useState(false);
   const copyKey = async () => {
     try {
@@ -12,8 +14,8 @@ export function DonationDialog({ onClose }: { onClose: () => void }) {
     } catch { setCopied(false); }
   };
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="donation-dialog" role="dialog" aria-modal="true" aria-labelledby="donation-title">
-      <button className="modal-close" onClick={onClose} aria-label="Fechar">×</button>
+    <section className="donation-dialog" data-pad-scope role="dialog" aria-modal="true" aria-labelledby="donation-title">
+      <button className="modal-close" data-pad-default onClick={onClose} aria-label="Fechar">×</button>
       <div className="eyebrow">APOIE O DESENVOLVIMENTO</div>
       <h2 id="donation-title">Ajude esta cidade<br /><em>a ganhar vida.</em></h2>
       <p>Se quiser apoiar o desenvolvimento de <strong>FAZ O L</strong>, você pode contribuir por Pix. Qualquer valor ajuda.</p>

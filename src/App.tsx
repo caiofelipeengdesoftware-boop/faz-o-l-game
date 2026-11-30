@@ -174,7 +174,7 @@ export default function App() {
 
   const resetGame = () => {
     unlockAudio(); setAudioEnabled(useGameStore.getState().audioEnabled);
-    const store = useGameStore.getState(); store.resetMission(); store.resetQuests(); store.resetCorruption(); store.restorePlayer(); store.reloadAmmo(); store.setDriving(false); store.restorePlayerAt(0, -8); clearHints(); store.setChasePosition(null);
+    const store = useGameStore.getState(); store.resetMission(); store.resetQuests(); store.resetCorruption(); store.restorePlayer(); store.reloadAmmo(); store.setDriving(false); store.restorePlayerAt(0, -8); clearHints(); store.setChasePosition(null); store.resetProfile(); store.resetWeapons(); store.setWaypoint(null);
   };
   const startNewGame = () => { if (physicsStatus !== 'ready') return; resetGame(); setGameStarted(true); setScreen('game'); enterGameplayView(); };
   const startStory = () => { if (physicsStatus !== 'ready') return; resetGame(); setStoryIndex(0); setScreen('intro'); };

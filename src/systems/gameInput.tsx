@@ -56,7 +56,8 @@ export function InputManager({ enabled }: { enabled: boolean }) {
     const down = (event: KeyboardEvent) => {
       if (typing(event)) return;
       const key = event.key.toLowerCase();
-      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) event.preventDefault();
+      if (!event.repeat && gameInput.enabled && ['1', '2', '3', '4'].includes(key)) { const store = useGameStore.getState(); if (!store.isDriving) store.setWeapon((['pistol', 'revolver', 'rifle', 'fist'] as const)[Number(key) - 1]); }
+      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(key)) event.preventDefault();
       keys.current.add(key); markPc();
     };
     const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase());
@@ -64,6 +65,9 @@ export function InputManager({ enabled }: { enabled: boolean }) {
     const mouseUp = (event: MouseEvent) => { if (event.button === 0) mouse.current.fire = false; if (event.button === 2) mouse.current.aim = false; };
     const mouseMove = (event: MouseEvent) => { markPc(); if (document.pointerLockElement) { mouse.current.dx += event.movementX; mouse.current.dy += event.movementY; } };
     const contextMenu = (event: MouseEvent) => event.preventDefault();
+    let lastWheel = 0;
+    const wheel = (event: WheelEvent) => { const now = performance.now(); if (!gameInput.enabled || now - lastWheel < 140 || Math.abs(event.deltaY) < 4) return; lastWheel = now; const store = useGameStore.getState(); if (!store.isDriving) store.cycleWeapon(event.deltaY > 0 ? 1 : -1); };
+    window.addEventListener('wheel', wheel, { passive: true });
     const clear = () => { keys.current.clear(); mouse.current.fire = false; mouse.current.aim = false; smooth.current = { x: 0, y: 0 }; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     window.addEventListener('mousedown', mouseDown); window.addEventListener('mouseup', mouseUp); window.addEventListener('mousemove', mouseMove);
@@ -71,7 +75,7 @@ export function InputManager({ enabled }: { enabled: boolean }) {
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up);
       window.removeEventListener('mousedown', mouseDown); window.removeEventListener('mouseup', mouseUp); window.removeEventListener('mousemove', mouseMove);
-      window.removeEventListener('blur', clear); window.removeEventListener('contextmenu', contextMenu);
+      window.removeEventListener('blur', clear); window.removeEventListener('contextmenu', contextMenu); window.removeEventListener('wheel', wheel);
     };
   }, []);
 
@@ -154,7 +158,9 @@ export function InputManager({ enabled }: { enabled: boolean }) {
     gameInput.brake = pressed.has('s') || (driving && trigger(6) > 0.16);
     gameInput.handbrake = pressed.has(' ') || (driving && (button(5) || button(0)));
     gameInput.cover = !driving && (button(5) || (pressed.has('q') && phase !== 'shootout'));
-    gameInput.weaponWheel = pressed.has('tab') || button(4);
+    gameInput.weaponWheel = !driving && (pressed.has('tab') || button(4));
+    { const store = useGameStore.getState(); if (gameInput.weaponWheel !== store.wheelOpen) store.setWheelOpen(gameInput.weaponWheel);
+ }
     gameInput.lookBack = pressed.has('c') || (driving && button(11));
     gameInput.horn = (driving && pressed.has('e')) || (driving && button(10));
     gameInput.throttle = Math.max(Number(pressed.has('w')) * 0.85, trigger(7));

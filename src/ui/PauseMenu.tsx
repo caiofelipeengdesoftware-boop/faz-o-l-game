@@ -6,9 +6,11 @@ import { AdvancedSettings } from './MainMenu';
 import { ControlsSettings } from './ControlsSettings';
 import { MapView } from './MapView';
 import { getControllerLabel } from '../systems/controllerSettings';
+import { WEAPONS } from '../data/weapons';
+import { WeaponIcon } from './WeaponIcon';
 
-type Tab = 'map' | 'brief' | 'stats' | 'settings' | 'game' | 'online';
-const TABS: { id: Tab; label: string }[] = [{ id: 'map', label: 'MAPA' }, { id: 'brief', label: 'RESUMO' }, { id: 'stats', label: 'ESTATÍSTICAS' }, { id: 'settings', label: 'CONFIGURAÇÕES' }, { id: 'game', label: 'JOGO' }, { id: 'online', label: 'ONLINE' }];
+type Tab = 'map' | 'brief' | 'stats' | 'weapons' | 'settings' | 'game' | 'online';
+const TABS: { id: Tab; label: string }[] = [{ id: 'map', label: 'MAPA' }, { id: 'brief', label: 'RESUMO' }, { id: 'stats', label: 'ESTATÍSTICAS' }, { id: 'weapons', label: 'ARMAS' }, { id: 'settings', label: 'CONFIGURAÇÕES' }, { id: 'game', label: 'JOGO' }, { id: 'online', label: 'ONLINE' }];
 const money = (value: number) => `R$ ${value.toLocaleString('pt-BR')}`;
 const clock = (seconds: number, night: boolean) => { const total = Math.floor(seconds / 60); return `${night ? 'Noite' : 'Dia'} · ${Math.floor(total / 60)}h${String(total % 60).padStart(2, '0')} jogados`; };
 
@@ -39,6 +41,7 @@ export function PauseMenu(props: Props) {
       {tab === 'map' && <MapView />}
       {tab === 'brief' && <Brief quests={quests} onAccept={props.onAcceptQuest} reputation={reputation} />}
       {tab === 'stats' && <Stats stats={stats} wallet={wallet} reputation={reputation} done={quests.filter((q) => q.status === 'complete').length} />}
+      {tab === 'weapons' && <Armory />}
       {tab === 'settings' && <div className="pause-settings">
         <div className="pause-rows">
           <button className="setting-row" onClick={props.onToggleSound}><span>Áudio e vozes</span><b>{props.soundEnabled ? 'LIGADOS' : 'DESLIGADOS'}</b></button>
@@ -108,4 +111,20 @@ function OnlineTab() {
     <section><h3>Chat</h3><div className="online-chat">{messages.slice(-14).map((message, index) => <p key={index}><b>{message.name}</b> {message.text}</p>)}{messages.length === 0 && <p className="pause-note">Nenhuma mensagem. Em jogo, aperte T para escrever.</p>}</div>
       <form onSubmit={(event) => { event.preventDefault(); if (text.trim()) sendChat(text.trim()); setText(''); }}><input value={text} maxLength={140} onChange={(event) => setText(event.target.value)} placeholder="Escrever mensagem" /><button type="submit">Enviar</button></form></section>
   </div>;
+}
+
+function Armory() {
+  const equipped = useGameStore((state) => state.weapon); const skins = useGameStore((state) => state.skins); const owned = useGameStore((state) => state.ownedSkins);
+  const reserves = useGameStore((state) => state.reserves); const wallet = useGameStore((state) => state.wallet);
+  const bar = (value: number, max: number) => <i className="stat-bar"><u style={{ width: `${Math.min(100, (value / max) * 100)}%` }} /></i>;
+  return <div className="pause-armory">{(['pistol', 'revolver', 'rifle', 'fist'] as const).map((id) => { const def = WEAPONS[id]; const skin = def.skins.find((item) => item.id === skins[id]) ?? def.skins[0];
+    return <article key={id} className={`armory-card ${equipped === id ? 'is-equipped' : ''}`}>
+      <header><div><b>{def.name}</b><small>{skin.name}</small></div>{equipped === id ? <span className="armory-tag">EM USO</span> : <button onClick={() => useGameStore.getState().setWeapon(id)}>Equipar</button>}</header>
+      <div className="armory-icon"><WeaponIcon id={id} skin={skins[id]} size={190} /></div>
+      <p>{def.blurb}</p>
+      {def.kind !== 'melee' && <div className="armory-stats"><span>Dano {bar(def.damage, 2)}</span><span>Cadência {bar(1 / def.cooldown, 10)}</span><span>Precisão {bar(1 - def.spread * 30, 1)}</span><span>Alcance {bar(def.range, 140)}</span></div>}
+      {def.kind !== 'melee' && <div className="armory-ammo"><span>Munição: {reserves[id]} / {def.reserve} na reserva</span><button disabled={reserves[id] >= def.reserve || wallet < def.ammoPrice} onClick={() => useGameStore.getState().buyAmmo(id)}>Reabastecer · R$ {def.ammoPrice}</button></div>}
+      <div className="armory-skins">{def.skins.map((item) => { const have = owned.includes(`${id}:${item.id}`);
+        return <button key={item.id} className={skins[id] === item.id ? 'is-active' : ''} onClick={() => useGameStore.getState().buySkin(id, item.id)} title={item.name}><i style={{ background: `linear-gradient(135deg, ${item.body}, ${item.accent})` }} /><span>{item.name.split(' (')[0]}</span><em>{have ? (skins[id] === item.id ? 'equipada' : 'usar') : `R$ ${item.price}`}</em></button>; })}</div>
+    </article>; })}</div>;
 }

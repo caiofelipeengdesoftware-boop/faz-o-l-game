@@ -30,5 +30,5 @@ export const createProfileSlice: StateCreator<ProfileSlice, [], [], ProfileSlice
   markShot: () => set((state) => ({ lastShotAt: performance.now(), stats: { ...state.stats, shotsFired: state.stats.shotsFired + 1 } })),
   ownOutfit: (id) => set((state) => state.ownedOutfits.includes(id) ? {} : { ownedOutfits: [...state.ownedOutfits, id] }),
   restoreProfile: (data) => set((state) => ({ wallet: data.wallet ?? state.wallet, profile: data.profile ?? state.profile, stats: { ...EMPTY_STATS, ...(data.stats ?? {}) }, ownedOutfits: data.ownedOutfits ?? state.ownedOutfits })),
-  resetProfile: () => set((state) => ({ wallet: 1200, stats: EMPTY_STATS, ownedOutfits: ['uniforme'], profile: { ...DEFAULT_PROFILE, name: state.profile.name, look: state.profile.look } })),
+  resetProfile: () => set((state) => ({ wallet: 1200, stats: EMPTY_STATS, ownedOutfits: ['uniforme'], profile: { ...DEFAULT_PROFILE, name: state.profile.name } })),
 });

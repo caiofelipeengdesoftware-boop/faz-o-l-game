@@ -7,7 +7,6 @@ export interface WorldSlice {
   vehiclePosition: [number, number];
   playerHealth: number;
   playerArmor: number;
-  playerAmmo: number;
   controllerConnected: boolean;
   controllerName: string;
   isDriving: boolean;
@@ -24,7 +23,7 @@ export interface WorldSlice {
   chasePosition: [number, number] | null;
   isInside: boolean;
   interiorKind: 'home' | 'club' | 'shop';
-  pauseTab: 'map' | 'brief' | 'stats' | 'settings' | 'game' | 'online';
+  pauseTab: 'map' | 'brief' | 'stats' | 'weapons' | 'settings' | 'game' | 'online';
   chatOpen: boolean;
   wardrobeOpen: boolean;
   quickChatOpen: boolean;
@@ -72,18 +71,15 @@ export interface WorldSlice {
   cycleRadio: () => void;
   damagePlayer: (amount: number) => void;
   restorePlayer: () => void;
-  spendAmmo: () => boolean;
-  reloadAmmo: () => void;
 }
 
-export const createWorldSlice: StateCreator<WorldSlice> = (set, get) => ({
+export const createWorldSlice: StateCreator<WorldSlice> = (set) => ({
   playerPosition: [0, -8],
   playerYaw: 0,
   playerTeleport: 0,
   vehiclePosition: [0, -3],
   playerHealth: 100,
   playerArmor: 100,
-  playerAmmo: 12,
   controllerConnected: false,
   controllerName: '',
   isDriving: false,
@@ -148,10 +144,4 @@ export const createWorldSlice: StateCreator<WorldSlice> = (set, get) => ({
   cycleRadio: () => set((state) => ({ radioStation: (state.radioStation + 1) % 4 })),
   damagePlayer: (amount) => set((state) => { const absorbed = Math.min(state.playerArmor, amount); return { playerArmor: state.playerArmor - absorbed, playerHealth: Math.max(0, state.playerHealth - (amount - absorbed)) }; }),
   restorePlayer: () => set({ playerHealth: 100, playerArmor: 100 }),
-  spendAmmo: () => {
-    if (get().playerAmmo <= 0) return false;
-    set((state) => ({ playerAmmo: state.playerAmmo - 1 }));
-    return true;
-  },
-  reloadAmmo: () => set({ playerAmmo: 12 }),
 });

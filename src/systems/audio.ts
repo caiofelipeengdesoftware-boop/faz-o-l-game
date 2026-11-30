@@ -136,3 +136,6 @@ export function speakLine(text: string, rate = 0.96) {
 }
 
 export function stopSpeech() { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); }
+
+/** Acesso aos nós de áudio para o módulo de sons espaciais (sound.ts). */
+export function audioNodes() { const audio = getContext(); return audio && effectsBus && noiseBuffer && enabled ? { audio, bus: effectsBus, noise: noiseBuffer } : null; }

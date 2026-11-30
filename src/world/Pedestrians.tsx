@@ -21,7 +21,7 @@ const WALKERS = [
   { axis: 'x', street: 0, side: 1, start: -25 }, { axis: 'x', street: 0, side: -1, start: 40 }, { axis: 'x', street: 30, side: -1, start: 8 },
   { axis: 'x', street: -30, side: 1, start: -42 }, { axis: 'x', street: 60, side: 1, start: -18 }, { axis: 'x', street: -60, side: -1, start: 20 },
 ] as const;
-const NAMES = ['Paulo', 'Dona Célia', 'Ravi', 'Lúcia', 'Davi', 'Nina', 'João', 'Marta', 'Beto', 'Elisa', 'Caio', 'Sônia', 'Rui', 'Bia'];
+const NAMES = ['Paulo', 'Dona Célia', 'Ravi', 'Lúcia', 'Davi', 'Nina', 'João', 'Marta', 'Beto', 'Elisa', 'Caio', 'Sônia', 'Rui', 'Dani'];
 const LINES = [
   'Meu irmão trabalha no depósito. Esta semana, mandaram todo mundo ir embora mais cedo.',
   'Ouvi sirenes perto dos galpões ontem à noite. Depois disso, ninguém quis falar.',

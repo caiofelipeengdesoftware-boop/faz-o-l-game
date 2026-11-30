@@ -1,5 +1,6 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { trafficCars } from '../systems/sound';
 import type { Group } from 'three';
 
 const ROUTE: [number, number][] = [[-60, -60], [-60, 0], [-60, 60], [0, 60], [60, 60], [60, 0], [60, -60], [0, -60]];
@@ -18,7 +19,9 @@ function TrafficCar({ index }: { index: number }) {
     const next = route[(i + 1) % route.length]; return Math.hypot(next[0] - point[0], next[1] - point[1]);
   }), [route]);
   const total = lengths.reduce((sum, length) => sum + length, 0);
-  useFrame((state) => {
+  const previous = useRef<[number, number] | null>(null);
+  useEffect(() => () => { trafficCars.delete(index); }, [index]);
+  useFrame((state, delta) => {
     if (!ref.current) return;
     let travel = (state.clock.elapsedTime * (4.4 + index % 3) + index * total / 5) % total;
     let segment = 0;
@@ -28,6 +31,8 @@ function TrafficCar({ index }: { index: number }) {
     const dx = end[0] - start[0]; const dz = end[1] - start[1];
     ref.current.position.set(start[0] + dx * progress, 0.55, start[1] + dz * progress);
     ref.current.rotation.y = Math.atan2(dx, dz);
+    const px = ref.current.position.x; const pz = ref.current.position.z; const last = previous.current; const dt = Math.max(delta, 0.001);
+    trafficCars.set(index, { x: px, z: pz, vx: last ? (px - last[0]) / dt : 0, vz: last ? (pz - last[1]) / dt : 0, moto: index % 4 === 3 }); previous.current = [px, pz];
   });
   return <group ref={ref}>
     <mesh castShadow position-y={0.1}><boxGeometry args={[1.7, 0.52, 3.7]} /><meshStandardMaterial color={COLORS[index % COLORS.length]} metalness={0.24} roughness={0.5} /></mesh>

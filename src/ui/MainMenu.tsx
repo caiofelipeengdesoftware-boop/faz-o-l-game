@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { CAST } from '../data/story';
-import { getAudioMix, setAudioMix, speakLine, stopSpeech } from '../systems/audio';
+import { getAudioMix, setAudioMix } from '../systems/audio';
+import { speakCharacter, stopVoice } from '../systems/voices';
 import { getControllerLabel, getControllerSettings, updateControllerSettings, type ControllerProfile } from '../systems/controllerSettings';
 
 export type MenuPage = 'title' | 'online' | 'intro' | 'credits' | 'settings' | 'pause' | 'cast';
@@ -54,8 +55,8 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   };
   useEffect(() => {
     if (page !== 'intro') return;
-    speakLine(STORY[storyIndex].voice, 0.91);
-    return () => stopSpeech();
+    speakCharacter('Narrador', STORY[storyIndex].voice);
+    return () => stopVoice();
   }, [page, storyIndex]);
   useEffect(() => {
     let lastUp = false; let lastDown = false; let lastAccept = false;
