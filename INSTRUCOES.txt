@@ -1,0 +1,6 @@
+﻿FAZ OL — arquivos atualizados
+
+Este ZIP contém apenas os arquivos alterados, com os caminhos relativos à raiz do repositório.
+Extraia o conteúdo na raiz de uma cópia do projeto, preservando as pastas public/ e src/.
+No GitHub, abra o repositório, escolha Add file > Upload files, selecione os arquivos extraídos e faça o commit em main.
+O GitHub precisa receber os arquivos extraídos para atualizar o código; enviar este ZIP como um único arquivo não atualiza o jogo.

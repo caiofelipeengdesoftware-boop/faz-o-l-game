@@ -36,6 +36,7 @@ export function setAudioEnabled(value: boolean) {
   if (master && context) master.gain.setTargetAtTime(value ? 0.48 * mix.master : 0, context.currentTime, 0.06);
 }
 export function getAudioMix() { return { ...mix }; }
+export function isAudioEnabled() { return enabled; }
 export function setAudioMix(next: Partial<typeof mix>) {
   mix = { ...mix, ...next };
   try { localStorage.setItem('faz-o-l-audio-mix', JSON.stringify(mix)); } catch { /* audio settings are optional */ }

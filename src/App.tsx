@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Color, Object3D, PCFSoftShadowMap, type InstancedMesh } from 'three';
+import { ACESFilmicToneMapping, Color, Object3D, PCFSoftShadowMap, type InstancedMesh } from 'three';
 import { setAudioEnabled, unlockAudio } from './systems/audio';
 import { HUD } from './ui/HUD';
 import { MobileControls } from './ui/MobileControls';
@@ -44,7 +44,8 @@ function GraphicsQuality() {
     const apply = (settings: ControllerSettings) => {
       const quality = settings.graphicsQuality;
       gl.shadowMap.enabled = quality !== 'performance';
-      setDpr(quality === 'performance' ? 0.85 : quality === 'quality' ? 1.2 : 1);
+      const touch = window.matchMedia('(pointer: coarse)').matches;
+      setDpr(quality === 'performance' ? 0.85 : quality === 'quality' ? (touch ? 1.15 : 1.5) : (touch ? 1 : 1.15));
     };
     apply(getControllerSettings());
     const update = (event: Event) => apply((event as CustomEvent<ControllerSettings>).detail);
@@ -211,7 +212,7 @@ export default function App() {
   const closeCharacterDialogue = () => { useGameStore.getState().closeCharacterDialogue(); if (inGame && !dialogue && !donating && navigator.maxTouchPoints === 0) document.body.requestPointerLock?.(); };
 
   return <main className="game-shell">
-    <Canvas shadows camera={{ position: [0, 5, 12], fov: 58, near: 0.1, far: 520 }} dpr={[1, 1.2]} gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; }}>
+    <Canvas shadows camera={{ position: [0, 5, 12], fov: 58, near: 0.1, far: 520 }} dpr={[0.85, 1.5]} gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.1 }} onCreated={({ gl }) => { gl.shadowMap.enabled = true; gl.shadowMap.type = PCFSoftShadowMap; gl.outputColorSpace = 'srgb'; }}>
       {sceneLive ? <Suspense fallback={<LoadingBackdrop />}><GameScene enabled={inGame && !dialogue && !donating && !characterDialogue && !overlayOpen} onInteract={() => { setDialogue(true); document.exitPointerLock?.(); }} /></Suspense> : <TitleBackdrop />}
       <GraphicsQuality />
     </Canvas>

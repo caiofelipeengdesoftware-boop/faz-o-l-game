@@ -30,6 +30,15 @@ npm start
 
 Esse comando compila para `dist` e inicia o servidor em `http://localhost:3001`. Em produção, ajuste `PORT` se a hospedagem fornecer outra porta.
 
+## Jogar na mesma rede (LAN)
+
+1. No computador anfitrião, instale as dependências e execute `npm start`.
+2. Descubra o IPv4 do anfitrião com `ipconfig` no Windows (por exemplo, `192.168.1.10`). Se o Firewall do Windows perguntar, permita o Node.js somente em redes privadas.
+3. No PC anfitrião e nos outros aparelhos conectados ao mesmo Wi-Fi ou cabo, abra `http://192.168.1.10:3001`, trocando o endereço pelo IPv4 real do anfitrião.
+4. Entre em **Sessão online**, escolha um nome e um papel e selecione **Entrar na cidade**. Cada aparelho pode usar seu próprio controle USB/Bluetooth, ou teclado e mouse.
+
+Todos entram na mesma cidade compartilhada. O campo **Endereço do anfitrião** serve quando o site e o servidor multiplayer ficam em endereços diferentes; nessa situação, use `http://IP-DO-ANFITRIÃO:3001`. Deixe o campo vazio quando abrir o jogo pelo endereço LAN do próprio anfitrião. Chat de voz pelo microfone exige HTTPS ou `localhost`; o jogo e os controles funcionam na rede local por HTTP.
+
 ## Multiplayer hospedado
 
 O Netlify serve o cliente estático; o Socket.IO precisa de um servidor Node.js separado que mantenha conexões WebSocket. Configure `VITE_MULTIPLAYER_URL` no ambiente de build do site apontando para o endereço HTTPS/WSS desse servidor. No servidor, configure `ALLOWED_ORIGINS` com a origem exata do site, por exemplo `https://seu-jogo.netlify.app`. O `server.js` inclui a verificação `/health`.

@@ -73,7 +73,7 @@ export function Person({ look, motion, aim, muzzleRef, lookRef, punch, weapon }:
   const longSleeve = !(shortSleeves && outfit !== 'uniform' && outfit !== 'suit');
   const sleeveColor = outfit === 'vest' ? '#2a3038' : top;
   const handColor = outfit === 'uniform' || outfit === 'vest' ? '#14171a' : skin;
-  const skinMat = <meshStandardMaterial color={skin} roughness={0.72} />;
+  const skinMat = <meshPhysicalMaterial color={skin} roughness={0.66} clearcoat={0.08} clearcoatRoughness={0.45} sheen={0.12} sheenColor="#d59b79" />;
 
   useFrame((state, delta) => {
     const group = root.current; if (!group) return;

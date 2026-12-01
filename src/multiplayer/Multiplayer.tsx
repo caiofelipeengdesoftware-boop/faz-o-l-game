@@ -41,8 +41,10 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (!active) return;
-    const endpoint = import.meta.env.VITE_MULTIPLAYER_URL || window.location.origin;
-    const socket = io(endpoint, { transports: ['websocket', 'polling'], reconnectionAttempts: 8, timeout: 5000 });
+    const endpoint = localStorage.getItem('faz-o-l-server-url')?.trim() || import.meta.env.VITE_MULTIPLAYER_URL || window.location.origin;
+    // Free hosts can take a while to wake up. Keep retrying instead of leaving
+    // the player permanently offline after the first few failed handshakes.
+    const socket = io(endpoint, { transports: ['websocket', 'polling'], reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 1000, reconnectionDelayMax: 10000, timeout: 12000 });
     socketRef.current = socket;
     const name = localStorage.getItem('faz-o-l-player-name') || `Investigador ${Math.floor(100 + Math.random() * 900)}`;
     const role = (localStorage.getItem('faz-o-l-online-role') || 'civilian') as GameRole;

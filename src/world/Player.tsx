@@ -165,6 +165,7 @@ export function Player() {
         if (pressed) { playEmptyClick(); if (store.reserves[store.weapon] > 0) store.reloadAmmo(); else store.showNotice('Sem munição. Compre mais no menu de pausa, na aba Armas.'); }
         fireCooldown.current = 0.25;
       } else {
+        store.raiseAlert(1);
         const spread = (def.spread + heat.current * 0.022 + (moving ? 0.009 : 0)) * (gameInput.aim ? 0.45 : 1);
         raycaster.far = def.range; raycaster.setFromCamera(new Vector2((Math.random() - 0.5) * spread * 2, (Math.random() - 0.5) * spread * 2), camera);
         const ray = raycaster.ray.clone(); let hitTarget = false;

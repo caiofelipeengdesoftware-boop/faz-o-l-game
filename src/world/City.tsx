@@ -125,7 +125,7 @@ function StreetLamp({ x, z, illuminate }: { x: number; z: number; illuminate: bo
     <mesh castShadow position-y={3.1}><cylinderGeometry args={[0.055, 0.08, 6.2, 7]} /><meshStandardMaterial color="#464b47" metalness={0.65} /></mesh>
     <mesh castShadow position={[0.45, 6.05, 0]} rotation-z={-Math.PI / 4}><boxGeometry args={[1.1, 0.09, 0.12]} /><meshStandardMaterial color="#464b47" metalness={0.65} /></mesh>
     <mesh position={[0.82, 5.7, 0]}><boxGeometry args={[0.46, 0.1, 0.28]} /><meshStandardMaterial color="#f3dca3" emissive="#8a6930" emissiveIntensity={isNight ? 2.1 : 0.08} /></mesh>
-    {isNight && illuminate && <pointLight position={[0.82, 5.65, 0]} color="#ffd99a" intensity={1.2} distance={11} decay={2} />}
+    {isNight && illuminate && <pointLight position={[0.82, 5.65, 0]} color="#ffd99a" intensity={1.6} distance={14} decay={2} />}
   </group>;
 }
 
@@ -223,6 +223,6 @@ export function City() {
     <Districts />
     <Palms /><Lamps /><FlowerBeds />
     <TreeInstances trees={trees} />
-    {lamps.map(([x, z], i) => <StreetLamp key={i} x={x} z={z} illuminate={i % 6 === 0} />)}
+    {lamps.map(([x, z], i) => <StreetLamp key={i} x={x} z={z} illuminate />)}
   </group>;
 }

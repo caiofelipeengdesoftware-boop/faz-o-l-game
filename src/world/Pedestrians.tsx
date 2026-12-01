@@ -5,6 +5,7 @@ import { consumeInteraction, gameInput } from '../systems/gameInput';
 import { setHint } from '../systems/hints';
 import { useGameStore } from '../state';
 import { newMotion, Person, type Hair, type Outfit, type PersonLook } from './Person';
+import { CityCharacter, type CityCharacterVariant } from './CityCharacter';
 
 const SKINS = ['#f0c8a8', '#d9a074', '#b97a55', '#8d5a3b', '#6b4430', '#e3b48d'];
 const HAIRS = ['#2b211c', '#15110f', '#5b3a24', '#8a6a3a', '#a3a3a3', '#3a2a22'];
@@ -12,6 +13,9 @@ const TOPS = ['#b96545', '#6b8180', '#c4a66f', '#586a54', '#6e627c', '#d0d0c5', 
 const BOTTOMS = ['#2d333a', '#3b4252', '#4a4034', '#222831', '#5a5f66'];
 const STYLES: Hair[] = ['short', 'long', 'curly', 'bun', 'cap', 'short', 'beanie', 'long'];
 const OUTFITS: Outfit[] = ['casual', 'casual', 'hoodie', 'casual', 'dress', 'casual', 'hoodie', 'casual'];
+const CITY_VARIANTS: Partial<Record<number, CityCharacterVariant>> = {
+  1: 'skater-male', 3: 'skater-female', 5: 'olive-courier', 8: 'city-criminal',
+};
 
 /** Os pedestres andam pela borda do asfalto de cada rua, onde não há prédios nem trânsito. */
 const WALKERS = [
@@ -75,7 +79,9 @@ function Pedestrian({ index }: { index: number }) {
       if (gameInput.interactPressed && consumeInteraction()) useGameStore.getState().showCharacterDialogue(NAMES[index], LINES[index]);
     }
   });
-  return <group ref={root} position={[config.axis === 'z' ? config.street + offset : config.start, 0, config.axis === 'z' ? config.start : config.street + offset]}><Person look={look} motion={motion} /></group>;
+  return <group ref={root} position={[config.axis === 'z' ? config.street + offset : config.start, 0, config.axis === 'z' ? config.start : config.street + offset]}>
+    {CITY_VARIANTS[index] ? <CityCharacter variant={CITY_VARIANTS[index]!} motion={motion.current} /> : <Person look={look} motion={motion} />}
+  </group>;
 }
 
 export function Pedestrians() { return <>{WALKERS.map((_, index) => <Pedestrian key={index} index={index} />)}</>; }

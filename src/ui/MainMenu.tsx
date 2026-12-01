@@ -42,7 +42,21 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   const [role, setRole] = useState<GameRole>(() => {
     try { const saved = localStorage.getItem('faz-o-l-online-role'); return saved === 'police' || saved === 'criminal' ? saved : 'civilian'; } catch { return 'civilian'; }
   });
+  const [playerName, setPlayerName] = useState(() => {
+    try { return localStorage.getItem('faz-o-l-player-name') ?? ''; } catch { return ''; }
+  });
+  const [serverAddress, setServerAddress] = useState(() => {
+    try { return localStorage.getItem('faz-o-l-server-url') ?? ''; } catch { return ''; }
+  });
   const selectRole = (next: GameRole) => { setRole(next); try { localStorage.setItem('faz-o-l-online-role', next); } catch { /* role choice is optional */ } };
+  const changePlayerName = (value: string) => {
+    const next = value.slice(0, 24); setPlayerName(next);
+    try { localStorage.setItem('faz-o-l-player-name', next); } catch { /* player name is optional */ }
+  };
+  const changeServerAddress = (value: string) => {
+    const next = value.trim(); setServerAddress(value);
+    try { if (next) localStorage.setItem('faz-o-l-server-url', next); else localStorage.removeItem('faz-o-l-server-url'); } catch { /* server address is optional */ }
+  };
   const profileNames: Record<ControllerProfile, string> = { auto: 'Automático', xbox: 'Xbox / 8BitDo', playstation: 'PlayStation' };
   const changeProfile = () => {
     const profiles: ControllerProfile[] = ['auto', 'xbox', 'playstation'];
@@ -79,7 +93,11 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   }, [page]);
 
   return <main className={`main-menu-screen page-${page}`}>
-    {page === 'online' && <article className="menu-panel online-lobby"><div className="eyebrow">DISTRITO · COOPERATIVO</div><h2>Escolha seu<br /><em>papel na cidade.</em></h2><p>Entre na sessão compartilhada. Ajude a equipe a investigar ocorrências e encontrar os mesmos objetivos.</p><div className="role-choices">
+    {page === 'online' && <article className="menu-panel online-lobby"><div className="eyebrow">DISTRITO · MULTIPLAYER</div><h2>Entre na<br /><em>mesma cidade.</em></h2><p>Jogue online ou conecte outros PCs na mesma rede. Use um controle conectado ao computador ou teclado e mouse.</p>
+      <label className="lobby-field"><span>SEU NOME</span><input value={playerName} onChange={(event) => changePlayerName(event.target.value)} maxLength={24} placeholder="Como os outros vão te ver" autoComplete="nickname" /></label>
+      <label className="lobby-field"><span>ENDEREÇO DO ANFITRIÃO <small>OPCIONAL</small></span><input value={serverAddress} onChange={(event) => changeServerAddress(event.target.value)} placeholder="http://192.168.1.10:3001" inputMode="url" autoCapitalize="off" spellCheck={false} /></label>
+      <div className="lobby-network-note"><span aria-hidden="true">◎</span><div><strong>Na mesma rede Wi-Fi ou cabo</strong><small>Deixe vazio para usar o servidor deste endereço. O anfitrião precisa iniciar o jogo com multiplayer.</small></div></div>
+      <div className="eyebrow lobby-role-heading">ESCOLHA SEU PAPEL</div><div className="role-choices">
       {([['police', 'Polícia', 'Investigar ocorrências'], ['civilian', 'Cidadão', 'Explorar e testemunhar'], ['criminal', 'Foragido', 'Cooperar nas missões']] as const).map(([value, title, detail]) => <button key={value} className={role === value ? 'role-choice selected' : 'role-choice'} onClick={() => selectRole(value)}><strong>{title}</strong><small>{detail}</small></button>)}
     </div><button className="menu-primary online-start" onClick={onNewGame} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? 'Entrar na cidade' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button><button className="online-back" onClick={onBack}>Voltar</button></article>}
     <div className="menu-topline"><span>FAZ O L</span><span>UM JOGO DE INVESTIGAÇÃO</span><span>REPÚBLICA DE AURORA</span></div>

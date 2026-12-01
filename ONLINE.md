@@ -15,12 +15,14 @@ O jeito mais simples é hospedar **tudo no Render** (gratuito), no mesmo endere�
 2. No Render, em Environment, crie `ALLOWED_ORIGINS` com o endereço do Netlify (ex.: `https://meujogo.netlify.app`).
 3. No Netlify, em Environment variables, crie `VITE_MULTIPLAYER_URL` com o endereço do Render e faça um novo deploy.
 
+O cliente usa o próprio endereço como servidor online quando `VITE_MULTIPLAYER_URL` não está definido. Isso funciona na Opção A e no desenvolvimento com o proxy do Vite; num site estático do Netlify, é obrigatório apontar a variável para o Render. Depois de mudar a variável, faça um novo deploy do site. O indicador **ONLINE INDISPONÍVEL** significa que o cliente ainda não conseguiu conectar ao servidor.
+
 ## Testar
 Abra o jogo em duas abas (ou dois aparelhos), escolha **Sessão online → Entrar na cidade** nas duas. Cada uma deve ver o outro jogador.
 Teste local: `npm run build` e depois `npm start`; abra `http://localhost:3001`.
 
 ## Voz e chat
-- **Voz:** tecla V (ou direcional → no controle) liga o microfone. O navegador pede permissão uma vez. Só funciona em endereço https (o Render e o Netlify já são).
+- **Voz:** tecla V (ou direcional → no controle) liga o microfone. O navegador pede permissão uma vez. Só funciona em endereço https (o Render e o Netlify já são). O áudio entre jogadores usa WebRTC com STUN; algumas redes corporativas ou operadoras exigem um servidor TURN.
 - **Texto:** tecla T. No controle, o direcional ↓ abre frases rápidas (A envia).
 - **Achar um amigo:** abra Pausa → Online e toque em Rastrear (marca no mapa e no minimapa) ou Ir até (teleporta até ele). O minimapa mostra amigos mesmo longe, com uma seta na borda.
 - As teclas e os botões de voz, chat e celular podem ser trocados em Pausa → Configurações.

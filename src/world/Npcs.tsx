@@ -7,6 +7,7 @@ import { setHint } from '../systems/hints';
 import { useGameStore } from '../state';
 import { CAST, npcDialogue, type CastMember } from '../data/story';
 import { Person } from './Person';
+import { CityCharacter } from './CityCharacter';
 import { talkHandlers } from '../systems/questTalk';
 
 function Npc({ member, onBribe }: { member: CastMember; onBribe: () => void }) {
@@ -36,7 +37,7 @@ function Npc({ member, onBribe }: { member: CastMember; onBribe: () => void }) {
     const line = npcDialogue(member.id, store); store.showCharacterDialogue(line.speaker, line.text);
   });
   return <group ref={root} position={[x, 0, z]} rotation-y={member.facing ?? 0}>
-    <Person look={member.look} />
+    {member.id === 'brandao' ? <CityCharacter variant="city-criminal" /> : <Person look={member.look} />}
     {near && <Html position={[0, 2.25 * (member.look.scale ?? 1), 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div className="npc-tag"><b>{member.name}</b><small>{member.role}</small></div>
     </Html>}

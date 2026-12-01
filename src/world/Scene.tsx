@@ -25,6 +25,7 @@ import { StatsTracker } from './StatsTracker';
 import { ShotEffects } from './ShotEffects';
 import { SoundScape } from './SoundScape';
 import { ChaseTarget } from './Chase';
+import { PoliceResponse } from './PoliceResponse';
 
 export function Scene({ onInteract, enabled }: { onInteract: () => void; enabled: boolean }) {
   const isInside = useGameStore((state) => state.isInside);
@@ -41,7 +42,7 @@ export function Scene({ onInteract, enabled }: { onInteract: () => void; enabled
         <Vehicle /><Traffic />
         <ParkedCar position={[-69, 0.72, -8]} color="#667e84" />
         <ParkedCar position={[69, 0.72, 10]} color="#a84d39" />
-        <Pedestrians /><StoryNpcs onBribe={onInteract} /><ChaseTarget /><Animals /><MissionOfficer /><EvidenceSite /><QuestObjectives /><RemotePlayers />
+        <Pedestrians /><StoryNpcs onBribe={onInteract} /><ChaseTarget /><PoliceResponse /><Animals /><MissionOfficer /><EvidenceSite /><QuestObjectives /><RemotePlayers />
         {[0, 1, 2, 3].map((index) => <FactionEnemy key={index} index={index} />)}
       </>}
       <Player />

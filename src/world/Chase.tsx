@@ -6,8 +6,8 @@ import { registerCombatTarget, unregisterCombatTarget } from '../systems/combatT
 import { setHint } from '../systems/hints';
 import { playImpact } from '../systems/audio';
 import { useGameStore } from '../state';
-import { lookOf } from '../data/story';
-import { newMotion, Person } from './Person';
+import { newMotion } from './Person';
+import { CityCharacter } from './CityCharacter';
 
 const START: [number, number, number] = [35.4, 0, -33];
 /** Circuito pelas ruas (pista de asfalto, sem trânsito nas avenidas internas). */
@@ -79,5 +79,5 @@ export function ChaseTarget() {
     }
   });
   if (!active) return null;
-  return <group ref={root} position={START}><Person look={lookOf('tavinho')} motion={motion} /></group>;
+  return <group ref={root} position={START}><CityCharacter variant="skater-male" motion={motion.current} /></group>;
 }

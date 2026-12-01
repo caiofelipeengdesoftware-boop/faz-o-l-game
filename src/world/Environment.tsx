@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BackSide, BufferAttribute, BufferGeometry, Color, MathUtils, type Mesh, type MeshBasicMaterial, type Points, type PointsMaterial, type ShaderMaterial, type AmbientLight as AmbientLightType, type DirectionalLight as DirectionalLightType, type HemisphereLight as HemisphereLightType, type Group } from 'three';
 import { useGameStore } from '../state';
+import { getControllerSettings, type ControllerSettings } from '../systems/controllerSettings';
 
 const C = {
   zenithDay: new Color('#4f8fd0'), horizonDay: new Color('#cfe1ea'), zenithDusk: new Color('#3a4a7c'), horizonDusk: new Color('#f08d52'),
@@ -27,6 +28,20 @@ export function Atmosphere() {
     const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(positions, 3)); return geo;
   }, []);
   useEffect(() => { const target = sun.current?.target; if (!target) return; scene.add(target); return () => { scene.remove(target); }; }, [scene]);
+  useEffect(() => {
+    const apply = (settings: ControllerSettings) => {
+      const light = sun.current;
+      if (!light) return;
+      const resolution = settings.graphicsQuality === 'quality' ? 2048 : settings.graphicsQuality === 'balanced' ? 1536 : 1024;
+      if (light.shadow.mapSize.x === resolution) return;
+      light.shadow.mapSize.set(resolution, resolution);
+      light.shadow.map?.dispose(); light.shadow.map = null; light.shadow.needsUpdate = true;
+    };
+    apply(getControllerSettings());
+    const update = (event: Event) => apply((event as CustomEvent<ControllerSettings>).detail);
+    window.addEventListener('faz:settings-change', update);
+    return () => window.removeEventListener('faz:settings-change', update);
+  }, []);
   const uniforms = useMemo(() => ({ top: { value: new Color('#4f8fd0') }, bottom: { value: new Color('#cfe1ea') } }), []);
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.1); const f = factors.current;
