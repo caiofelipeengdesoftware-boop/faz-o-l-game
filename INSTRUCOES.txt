@@ -1,14 +1,16 @@
-﻿FAZ O L - ATUALIZAÇÃO MANUAL
+﻿FAZ O L - BATTLE ROYALE PARA 4 JOGADORES
 
-1. Extraia este ZIP dentro da pasta do projeto existente, mantendo a estrutura de pastas. Se o Windows perguntar, substitua os arquivos antigos.
-2. Para enviar manualmente ao GitHub, entre no repositório, escolha Add file > Upload files e envie os arquivos extraídos preservando as pastas src e public.
-3. Faça o commit pelo próprio GitHub. O Netlify publica quando receber essas alterações, se continuar conectado ao Git.
+ENVIO MANUAL
+1. Extraia este ZIP dentro da pasta do projeto existente, mantendo a estrutura de pastas. Se solicitado, substitua os arquivos antigos.
+2. No GitHub, escolha Add file > Upload files e envie os arquivos extraídos preservando as pastas src e public.
+3. Faça o commit pelo próprio GitHub. O Netlify publica quando recebe as alterações, se continuar conectado ao Git.
 
-CONTROLES NO CELULAR
-Abra o jogo em paisagem. Use o analógico à esquerda para andar; arraste o lado direito para olhar. Os botões de ação ficam à direita.
+CONEXÃO AUTOMÁTICA E JOGO NA MESMA REDE
+O campo Endereço do servidor fica vazio por padrão e conecta automaticamente ao mesmo endereço em que o jogo foi aberto. Para jogar pela rede local, um computador roda npm start e abre http://IP-DO-COMPUTADOR:3001; os demais abrem esse mesmo endereço. Deixe o campo do servidor vazio.
+O navegador não pode descobrir o IP privado do computador anfitrião sozinho; o endereço é usado uma única vez na barra do navegador, não no campo do jogo.
 
-MULTIPLAYER
-O servidor local passou na verificação com dois jogadores, movimento e chat. Se o site estiver no Netlify, ele precisa de um servidor online separado no Render. Configure ALLOWED_ORIGINS no Render com o endereço do Netlify e informe a URL do Render em Sessão online > Endereço do servidor; alternativamente, configure VITE_MULTIPLAYER_URL no Netlify e publique novamente o site.
-Para jogar na mesma rede, veja ONLINE.md dentro do projeto.
+BATTLE ROYALE
+Em Sessão online, escolha Battle Royale. A rodada comporta até quatro jogadores, com avião, salto, paraquedas, caixas de equipamento, círculo de área segura e combate entre jogadores. Todos devem escolher o mesmo modo. Aperte E / Y perto de uma caixa para pegar equipamento; as portas da casa, loja e clube permitem entrar nos interiores.
+Se o site estiver no Netlify e o servidor no Render, informe a URL do Render no campo Endereço do servidor ou configure VITE_MULTIPLAYER_URL no Netlify e ALLOWED_ORIGINS no Render.
 
 Nenhum arquivo foi enviado ou publicado por este pacote.

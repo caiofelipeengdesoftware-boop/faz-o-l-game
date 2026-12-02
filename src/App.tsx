@@ -4,10 +4,11 @@ import { ACESFilmicToneMapping, Color, Object3D, PCFSoftShadowMap, type Instance
 import { setAudioEnabled, unlockAudio } from './systems/audio';
 import { HUD } from './ui/HUD';
 import { MobileControls } from './ui/MobileControls';
+import { BattleRoyaleHUD } from './ui/BattleRoyaleHUD';
 import { BribeDialogue } from './ui/Dialogue';
 import { CharacterDialogue } from './ui/CharacterDialogue';
 import { DonationDialog } from './ui/DonationDialog';
-import { MainMenu, type MenuPage } from './ui/MainMenu';
+import { MainMenu, type MenuPage, type OnlineMode } from './ui/MainMenu';
 import { loadGame, saveGame } from './persistence/save';
 import { useGameStore } from './state';
 import type { BribeOffer } from './systems/bribery';
@@ -175,16 +176,23 @@ export default function App() {
 
   const resetGame = () => {
     unlockAudio(); setAudioEnabled(useGameStore.getState().audioEnabled);
-    const store = useGameStore.getState(); store.resetMission(); store.resetQuests(); store.resetCorruption(); store.restorePlayer(); store.reloadAmmo(); store.setDriving(false); store.restorePlayerAt(0, -8); clearHints(); store.setChasePosition(null); store.resetProfile(); store.resetWeapons(); store.setWaypoint(null);
+    const store = useGameStore.getState(); store.resetMission(); store.resetQuests(); store.resetCorruption(); store.resetBattleRoyale(); store.restorePlayer(); store.reloadAmmo(); store.setDriving(false); store.restorePlayerAt(0, -8); clearHints(); store.setChasePosition(null); store.resetProfile(); store.resetWeapons(); store.setWaypoint(null);
   };
-  const startNewGame = () => { if (physicsStatus !== 'ready') return; resetGame(); setGameStarted(true); setScreen('game'); enterGameplayView(); };
-  const startStory = () => { if (physicsStatus !== 'ready') return; resetGame(); setStoryIndex(0); setScreen('intro'); };
+  const startNewGame = () => { if (physicsStatus !== 'ready') return; resetGame(); localStorage.setItem('faz-o-l-game-mode', 'city'); setGameStarted(true); setScreen('game'); enterGameplayView(); };
+  const startOnlineGame = (mode: OnlineMode) => {
+    if (physicsStatus !== 'ready') return;
+    resetGame();
+    localStorage.setItem('faz-o-l-game-mode', mode);
+    if (mode === 'battle-royale') { useGameStore.getState().startBattleRoyale(); useGameStore.setState({ playerArmor: 0 }); }
+    setGameStarted(true); setScreen('game'); enterGameplayView();
+  };
+  const startStory = () => { if (physicsStatus !== 'ready') return; resetGame(); localStorage.setItem('faz-o-l-game-mode', 'city'); setStoryIndex(0); setScreen('intro'); };
   const continueGame = () => {
     if (physicsStatus !== 'ready') return;
     unlockAudio();
-    if (loadGame()) { setHasSave(true); setAudioEnabled(useGameStore.getState().audioEnabled); setGameStarted(true); setScreen('game'); enterGameplayView(); }
+    if (loadGame()) { useGameStore.getState().resetBattleRoyale(); localStorage.setItem('faz-o-l-game-mode', 'city'); setHasSave(true); setAudioEnabled(useGameStore.getState().audioEnabled); setGameStarted(true); setScreen('game'); enterGameplayView(); }
   };
-  const finishStory = () => { if (physicsStatus !== 'ready') return; setGameStarted(true); setScreen('game'); enterGameplayView(); };
+  const finishStory = () => { if (physicsStatus !== 'ready') return; localStorage.setItem('faz-o-l-game-mode', 'city'); setGameStarted(true); setScreen('game'); enterGameplayView(); };
   const retryPhysics = () => {
     setPhysicsStatus('loading');
     void preparePhysicsRuntime().then(() => setPhysicsStatus('ready')).catch((error: unknown) => {
@@ -208,7 +216,7 @@ export default function App() {
   const openSettings = () => { settingsReturn.current = screen === 'pause' ? 'pause' : 'title'; setScreen('settings'); };
   const goBack = () => setScreen(screen === 'settings' ? settingsReturn.current : 'title');
   const resume = () => { setScreen('game'); enterGameplayView(); };
-  const returnToTitle = () => { save(); setGameStarted(false); setScreen('title'); exitGameplayView(); };
+  const returnToTitle = () => { save(); useGameStore.getState().resetBattleRoyale(); localStorage.setItem('faz-o-l-game-mode', 'city'); setGameStarted(false); setScreen('title'); exitGameplayView(); };
   const closeCharacterDialogue = () => { useGameStore.getState().closeCharacterDialogue(); if (inGame && !dialogue && !donating && navigator.maxTouchPoints === 0) document.body.requestPointerLock?.(); };
 
   return <main className="game-shell">
@@ -219,9 +227,10 @@ export default function App() {
     {inGame && <HUD onDonate={() => { setDonating(true); document.exitPointerLock?.(); }} onMissionStart={() => acceptQuest('contracts')} onAcceptQuest={acceptQuest}
       onPause={() => { setScreen('pause'); document.exitPointerLock?.(); }} onToggleCamera={() => useGameStore.getState().toggleCamera()} />}
     {inGame && !dialogue && !donating && !characterDialogue && !overlayOpen && <MobileControls />}
+    {inGame && <BattleRoyaleHUD />}
     {screen === 'pause' && gameStarted && <PauseMenu soundEnabled={audioEnabled} cameraMode={cameraMode} timeOfDay={timeOfDay} weather={weather} controllerName={controllerName} onResume={resume} onSave={save} onTitle={returnToTitle} onAcceptQuest={acceptQuest} onToggleSound={toggleAudio} onToggleCamera={() => useGameStore.getState().toggleCamera()} onToggleTime={() => useGameStore.getState().toggleTimeOfDay()} onToggleWeather={() => useGameStore.getState().toggleWeather()} />}
     {screen !== 'game' && screen !== 'pause' && <MainMenu page={screen} storyIndex={storyIndex} hasSave={hasSave} soundEnabled={audioEnabled} cameraMode={cameraMode} controllerName={controllerName} timeOfDay={timeOfDay} weather={weather}
-      physicsStatus={physicsStatus} onRetryPhysics={retryPhysics} onNewGame={startNewGame} onStoryStart={startStory} onContinue={continueGame} onCredits={() => setScreen('credits')} onSettings={openSettings} onOnline={() => setScreen('online')} onBack={goBack} onCast={() => setScreen('cast')}
+      physicsStatus={physicsStatus} onRetryPhysics={retryPhysics} onNewGame={startNewGame} onOnlineStart={startOnlineGame} onStoryStart={startStory} onContinue={continueGame} onCredits={() => setScreen('credits')} onSettings={openSettings} onOnline={() => setScreen('online')} onBack={goBack} onCast={() => setScreen('cast')}
       onStoryNext={storyNext} onStorySkip={finishStory} onToggleSound={toggleAudio} onToggleCamera={() => useGameStore.getState().toggleCamera()} onToggleTime={() => useGameStore.getState().toggleTimeOfDay()} onToggleWeather={() => useGameStore.getState().toggleWeather()}
       onPauseResume={resume} onPauseSave={save} onReturnTitle={returnToTitle} />}
     {inGame && dialogue && <BribeDialogue offer={offer} onClose={() => { setDialogue(false); if (!donating && !characterDialogue) document.body.requestPointerLock?.(); }} />}

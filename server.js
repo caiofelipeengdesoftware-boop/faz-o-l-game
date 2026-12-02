@@ -7,7 +7,7 @@ import { Server } from 'socket.io';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dist = resolve(root, 'dist');
 const port = Number(process.env.PORT ?? 3001);
-const maxPlayers = 32;
+const maxPlayers = 4;
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean);
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream' };
 
@@ -47,6 +47,7 @@ function validQuests(payload) {
 }
 function safeName(value) { return String(value ?? 'Investigador').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 24) || 'Investigador'; }
 function safeRole(value) { return ['police', 'civilian', 'criminal'].includes(value) ? value : 'civilian'; }
+function safeMode(value) { return value === 'battle-royale' ? 'battle-royale' : 'city'; }
 function safePose(value) {
   if (!value || ![value.x, value.z, value.yaw].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   return { x: Math.max(-240, Math.min(240, value.x)), z: Math.max(-130, Math.min(130, value.z)), yaw: Math.atan2(Math.sin(value.yaw), Math.cos(value.yaw)), walking: Boolean(value.walking), sprinting: Boolean(value.sprinting), driving: Boolean(value.driving), updatedAt: Date.now() };
@@ -57,12 +58,14 @@ io.on('connection', (socket) => {
   socket.data.lastMove = 0;
   socket.data.room = roomId;
   socket.join(roomId);
-  const player = { id: socket.id, name: 'Investigador', role: 'civilian', x: 5, z: 5, yaw: 0, walking: false, sprinting: false, driving: false };
+  const player = { id: socket.id, name: 'Investigador', role: 'civilian', mode: 'city', health: 100, alive: true, x: 5, z: 5, yaw: 0, walking: false, sprinting: false, driving: false };
   rooms.set(socket.id, player);
 
   socket.on('room:join', (payload = {}) => {
     player.name = safeName(payload.name);
     player.role = safeRole(payload.role);
+    player.mode = safeMode(payload.mode);
+    player.health = 100; player.alive = true;
     socket.emit('room:players', Array.from(rooms.values()).filter((entry) => entry.id !== socket.id));
     if (sharedQuests) socket.emit('room:quests', sharedQuests);
     socket.emit('room:mission', sharedMission);
@@ -91,6 +94,36 @@ io.on('connection', (socket) => {
     socket.data.lastMove = now;
     Object.assign(player, pose);
     socket.to(roomId).volatile.emit('player:move', player);
+  });
+
+  socket.on('player:damage', (payload = {}) => {
+    const now = Date.now();
+    if (now - (socket.data.lastPlayerDamage ?? 0) < 110) return;
+    const target = typeof payload.targetId === 'string' ? rooms.get(payload.targetId) : null;
+    if (!target || target.id === player.id || player.mode !== 'battle-royale' || target.mode !== 'battle-royale' || !player.alive || !target.alive) return;
+    if (Math.hypot(player.x - target.x, player.z - target.z) > 105) return;
+    const damage = typeof payload.damage === 'number' && Number.isFinite(payload.damage) ? Math.max(1, Math.min(35, payload.damage)) : 0;
+    if (!damage) return;
+    socket.data.lastPlayerDamage = now;
+    target.health = Math.max(0, target.health - damage);
+    target.alive = target.health > 0;
+    io.to(roomId).emit('player:health', { id: target.id, health: target.health, alive: target.alive });
+    if (!target.alive) {
+      const active = Array.from(rooms.values()).filter((entry) => entry.mode === 'battle-royale');
+      const remaining = active.filter((entry) => entry.alive);
+      io.to(roomId).emit('player:eliminated', { id: target.id, name: target.name, remaining: remaining.length });
+      if (active.length > 1 && remaining.length === 1) io.to(roomId).emit('br:winner', { id: remaining[0].id, name: remaining[0].name });
+    }
+  });
+
+  socket.on('player:eliminate', () => {
+    if (player.mode !== 'battle-royale' || !player.alive) return;
+    player.health = 0; player.alive = false;
+    io.to(roomId).emit('player:health', { id: player.id, health: 0, alive: false });
+    const active = Array.from(rooms.values()).filter((entry) => entry.mode === 'battle-royale');
+    const remaining = active.filter((entry) => entry.alive);
+    io.to(roomId).emit('player:eliminated', { id: player.id, name: player.name, remaining: remaining.length });
+    if (active.length > 1 && remaining.length === 1) io.to(roomId).emit('br:winner', { id: remaining[0].id, name: remaining[0].name });
   });
 
   socket.on('chat:send', (payload = {}) => {

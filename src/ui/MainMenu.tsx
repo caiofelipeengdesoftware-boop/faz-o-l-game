@@ -6,6 +6,7 @@ import { getControllerLabel, getControllerSettings, updateControllerSettings, ty
 
 export type MenuPage = 'title' | 'online' | 'intro' | 'credits' | 'settings' | 'pause' | 'cast';
 type GameRole = 'police' | 'civilian' | 'criminal';
+export type OnlineMode = 'battle-royale' | 'city';
 export const STORY = [
   { title: 'República de Aurora · 05h47', text: 'A capital ainda dorme quando uma nova denúncia chega à delegacia. Documentos apontam contratos públicos desviados e pagamentos escondidos em uma empresa de fachada.', voice: 'República de Aurora. Cinco horas e quarenta e sete da manhã. A capital ainda dorme quando uma nova denúncia chega à delegacia.' },
   { title: 'Um caso sem respostas', text: 'A inspetora Helena passou meses seguindo o rastro. A testemunha principal desapareceu e o arquivo que poderia provar o esquema sumiu na noite passada.', voice: 'Um caso sem respostas. A inspetora Helena passou meses seguindo o rastro. A testemunha principal desapareceu.' },
@@ -31,10 +32,10 @@ export function AdvancedSettings() {
   </section>;
 }
 
-export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, controllerName, timeOfDay, weather, physicsStatus, onRetryPhysics, onNewGame, onStoryStart, onContinue, onCredits, onSettings, onOnline, onCast, onBack, onStoryNext, onStorySkip, onToggleSound, onToggleCamera, onToggleTime, onToggleWeather, onPauseResume, onPauseSave, onReturnTitle }: {
+export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, controllerName, timeOfDay, weather, physicsStatus, onRetryPhysics, onNewGame, onOnlineStart, onStoryStart, onContinue, onCredits, onSettings, onOnline, onCast, onBack, onStoryNext, onStorySkip, onToggleSound, onToggleCamera, onToggleTime, onToggleWeather, onPauseResume, onPauseSave, onReturnTitle }: {
   page: MenuPage; storyIndex: number; hasSave: boolean; soundEnabled: boolean; cameraMode: 'third' | 'first'; controllerName: string; timeOfDay: 'day' | 'night'; weather: 'clear' | 'rain';
   physicsStatus: 'loading' | 'ready' | 'error'; onRetryPhysics: () => void;
-  onNewGame: () => void; onStoryStart: () => void; onContinue: () => void; onCredits: () => void; onSettings: () => void; onOnline: () => void; onCast: () => void; onBack: () => void;
+  onNewGame: () => void; onOnlineStart: (mode: OnlineMode) => void; onStoryStart: () => void; onContinue: () => void; onCredits: () => void; onSettings: () => void; onOnline: () => void; onCast: () => void; onBack: () => void;
   onStoryNext: () => void; onStorySkip: () => void; onToggleSound: () => void; onToggleCamera: () => void; onToggleTime: () => void; onToggleWeather: () => void;
   onPauseResume: () => void; onPauseSave: () => void; onReturnTitle: () => void;
 }) {
@@ -48,6 +49,8 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   const [serverAddress, setServerAddress] = useState(() => {
     try { return localStorage.getItem('faz-o-l-server-url') ?? ''; } catch { return ''; }
   });
+  const [onlineMode, setOnlineMode] = useState<OnlineMode>('battle-royale');
+  const chooseOnlineMode = (next: OnlineMode) => setOnlineMode(next);
   const selectRole = (next: GameRole) => { setRole(next); try { localStorage.setItem('faz-o-l-online-role', next); } catch { /* role choice is optional */ } };
   const changePlayerName = (value: string) => {
     const next = value.slice(0, 24); setPlayerName(next);
@@ -95,11 +98,16 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   return <main className={`main-menu-screen page-${page}`}>
     {page === 'online' && <article className="menu-panel online-lobby"><div className="eyebrow">DISTRITO · MULTIPLAYER</div><h2>Entre na<br /><em>mesma cidade.</em></h2><p>Jogue online ou conecte outros PCs na mesma rede. Use um controle conectado ao computador ou teclado e mouse.</p>
       <label className="lobby-field"><span>SEU NOME</span><input value={playerName} onChange={(event) => changePlayerName(event.target.value)} maxLength={24} placeholder="Como os outros vão te ver" autoComplete="nickname" /></label>
-      <label className="lobby-field"><span>ENDEREÇO DO SERVIDOR <small>OPCIONAL</small></span><input value={serverAddress} onChange={(event) => changeServerAddress(event.target.value)} placeholder="https://seu-jogo.onrender.com" inputMode="url" autoCapitalize="off" spellCheck={false} /></label>
-      <div className="lobby-network-note"><span aria-hidden="true">◎</span><div><strong>Conecte pela internet ou rede local</strong><small>Se o site está no Netlify, cole aqui o endereço do servidor do Render. Deixe vazio quando o próprio endereço do jogo também hospedar o servidor.</small></div></div>
+      <div className="lobby-mode-row"><span>MODO DE JOGO</span><div className="lobby-mode-choices">
+        <button type="button" className={onlineMode === 'battle-royale' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('battle-royale')}><b>BATTLE ROYALE</b><small>Até 4 · salte, equipe-se e sobreviva</small></button>
+        <button type="button" className={onlineMode === 'city' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('city')}><b>CIDADE LIVRE</b><small>Explore Aurora e jogue missões</small></button>
+      </div></div>
+      <label className="lobby-field"><span>ENDEREÇO DO SERVIDOR <small>AUTOMÁTICO</small></span><input value={serverAddress} onChange={(event) => changeServerAddress(event.target.value)} placeholder="Vazio = usar este endereço" inputMode="url" autoCapitalize="off" spellCheck={false} /></label>
+      <button type="button" className="server-auto-button" onClick={() => changeServerAddress('')}>Usar automático</button>
+      <div className="lobby-network-note"><span aria-hidden="true">◎</span><div><strong>Conexão automática por padrão</strong><small>Deixe vazio para conectar ao endereço onde abriu o jogo. Se o site está no Netlify, informe a URL Render nesta opção ou nas configurações do Netlify.</small></div></div>
       <div className="eyebrow lobby-role-heading">ESCOLHA SEU PAPEL</div><div className="role-choices">
       {([['police', 'Polícia', 'Investigar ocorrências'], ['civilian', 'Cidadão', 'Explorar e testemunhar'], ['criminal', 'Foragido', 'Cooperar nas missões']] as const).map(([value, title, detail]) => <button key={value} className={role === value ? 'role-choice selected' : 'role-choice'} onClick={() => selectRole(value)}><strong>{title}</strong><small>{detail}</small></button>)}
-    </div><button className="menu-primary online-start" onClick={onNewGame} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? 'Entrar na cidade' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button><button className="online-back" onClick={onBack}>Voltar</button></article>}
+    </div><button className="menu-primary online-start" onClick={() => onOnlineStart(onlineMode)} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? onlineMode === 'battle-royale' ? 'Entrar no Battle Royale' : 'Entrar na cidade' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button><button className="online-back" onClick={onBack}>Voltar</button></article>}
     <div className="menu-topline"><span>FAZ O L</span><span>UM JOGO DE INVESTIGAÇÃO</span><span>REPÚBLICA DE AURORA</span></div>
     {page === 'title' && <div className="title-layout"><div className="title-menu"><div className="menu-emblem">L</div><div className="eyebrow">CIDADE · INVESTIGAÇÃO · ESCOLHAS</div><h1>FAZ O L</h1><p className="menu-subtitle">A verdade tem um preço.</p><div className="menu-actions">
       <button className="menu-primary" onClick={onNewGame} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? 'Nova partida' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button>

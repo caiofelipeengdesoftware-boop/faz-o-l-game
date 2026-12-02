@@ -2,6 +2,8 @@
 
 O Netlify hospeda só o site. O modo online precisa de um servidor Node (`server.js`) ligado o tempo todo.
 O jeito mais simples é hospedar **tudo no Render** (gratuito), no mesmo endereço.
+Cada sala aceita até **4 jogadores**. Em **Sessão online**, escolha **Battle Royale** para saltar do avião, procurar equipamentos e disputar a rodada; escolha **Cidade Livre** para explorar e fazer missões.
+O campo **Endereço do servidor** usa automaticamente o mesmo endereço onde o jogo foi aberto quando fica vazio. O navegador não pode descobrir o IP privado de outro computador por conta própria; na rede local, o anfitrião abre o endereço da máquina uma vez e os demais jogadores abrem exatamente o mesmo endereço.
 
 ## Opção A (recomendada): jogo e online no Render
 1. Crie uma conta em render.com e clique em **New → Web Service**.
@@ -21,8 +23,8 @@ O cliente usa o próprio endereço como servidor online quando `VITE_MULTIPLAYER
 ## Jogar pela mesma rede (LAN)
 1. No computador que será o anfitrião, abra a pasta do projeto e execute `npm install` e depois `npm start`.
 2. Libere o Node.js na rede privada do Firewall do Windows, se o Windows perguntar.
-3. Os outros jogadores abrem no navegador `http://IP-DO-COMPUTADOR:3001` (por exemplo, `http://192.168.1.10:3001`). O anfitrião usa `http://localhost:3001`.
-4. Em **Sessão online**, deixe o endereço do servidor vazio. Todos estarão usando o mesmo servidor.
+3. O anfitrião encontra o endereço local do computador nas configurações de rede do Windows e abre `http://IP-DO-COMPUTADOR:3001` (por exemplo, `http://192.168.1.10:3001`). Os outros jogadores abrem o mesmo endereço no navegador.
+4. Em **Sessão online**, deixe o endereço do servidor vazio. Todos estarão usando automaticamente o servidor do endereço aberto.
 
 ## Testar
 Abra o jogo em duas abas (ou dois aparelhos), escolha **Sessão online → Entrar na cidade** nas duas. Cada uma deve ver o outro jogador.

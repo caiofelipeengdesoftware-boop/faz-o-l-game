@@ -8,20 +8,22 @@ import { MathUtils, type Group } from 'three';
 import { useGameStore } from '../state';
 import type { QuestId, QuestProgress } from '../state/slices/questSlice';
 import { gameInput } from '../systems/gameInput';
+import { registerCombatTarget, unregisterCombatTarget } from '../systems/combatTargets';
 import { newMotion, Person, type PersonLook } from '../world/Person';
 
 export type GameRole = 'police' | 'civilian' | 'criminal';
-export type RemotePlayer = { id: string; name: string; role: GameRole; x: number; z: number; yaw: number; walking: boolean; sprinting: boolean; driving: boolean };
+export type RemotePlayer = { id: string; name: string; role: GameRole; mode?: 'city' | 'battle-royale'; health?: number; alive?: boolean; x: number; z: number; yaw: number; walking: boolean; sprinting: boolean; driving: boolean };
 export type ChatMessage = { id: string; name: string; role: GameRole; text: string; at: number };
-type MultiplayerState = { messages: ChatMessage[]; voiceOn: boolean; selfId: string | null; addMessage: (message: ChatMessage) => void; setVoiceOn: (value: boolean) => void; setSelfId: (id: string | null) => void; connected: boolean; players: RemotePlayer[]; speaking: string[]; setConnected: (value: boolean) => void; setPlayers: (players: RemotePlayer[]) => void; setSpeaking: (id: string, value: boolean) => void };
+type MultiplayerState = { messages: ChatMessage[]; voiceOn: boolean; selfId: string | null; serverFull: boolean; addMessage: (message: ChatMessage) => void; setVoiceOn: (value: boolean) => void; setSelfId: (id: string | null) => void; setServerFull: (value: boolean) => void; connected: boolean; players: RemotePlayer[]; speaking: string[]; setConnected: (value: boolean) => void; setPlayers: (players: RemotePlayer[]) => void; setSpeaking: (id: string, value: boolean) => void };
 export const useMultiplayerStore = create<MultiplayerState>((set) => ({
-  messages: [], voiceOn: false, selfId: null, addMessage: (message) => set((state) => ({ messages: [...state.messages.slice(-39), message] })), setVoiceOn: (voiceOn) => set({ voiceOn }), setSelfId: (selfId) => set({ selfId }),
+  messages: [], voiceOn: false, selfId: null, serverFull: false, addMessage: (message) => set((state) => ({ messages: [...state.messages.slice(-39), message] })), setVoiceOn: (voiceOn) => set({ voiceOn }), setSelfId: (selfId) => set({ selfId }), setServerFull: (serverFull) => set({ serverFull }),
   connected: false, players: [], speaking: [], setConnected: (connected) => set({ connected }), setPlayers: (players) => set({ players }),
   setSpeaking: (id, value) => set((state) => ({ speaking: value ? Array.from(new Set([...state.speaking, id])) : state.speaking.filter((item) => item !== id) })),
 }));
 
 let activeSocket: Socket | null = null;
 export function sendChat(text: string) { activeSocket?.emit('chat:send', { text }); }
+export function sendPlayerDamage(targetId: string, damage: number) { activeSocket?.emit('player:damage', { targetId, damage }); }
 
 type PeerAudio = { connection: RTCPeerConnection; panner: PannerNode | null; pendingIce: RTCIceCandidateInit[] };
 
@@ -36,8 +38,10 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
   const peers = useRef(new Map<string, PeerAudio>());
   const lastQuestSnapshot = useRef('');
   const lastMissionSnapshot = useRef('');
+  const eliminationSent = useRef(false);
   const connected = useMultiplayerStore((state) => state.connected);
   const remotePlayers = useMultiplayerStore((state) => state.players);
+  const serverFull = useMultiplayerStore((state) => state.serverFull);
 
   useEffect(() => {
     if (!active) return;
@@ -48,6 +52,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
     socketRef.current = socket;
     const name = localStorage.getItem('faz-o-l-player-name') || `Investigador ${Math.floor(100 + Math.random() * 900)}`;
     const role = (localStorage.getItem('faz-o-l-online-role') || 'civilian') as GameRole;
+    const mode = localStorage.getItem('faz-o-l-game-mode') === 'battle-royale' ? 'battle-royale' : 'city';
     localStorage.setItem('faz-o-l-player-name', name);
 
     const closePeer = (id: string) => {
@@ -76,13 +81,26 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
     };
 
     socket.on('chat:message', (message: ChatMessage) => useMultiplayerStore.getState().addMessage(message));
-    socket.on('connect', () => { activeSocket = socket; useMultiplayerStore.getState().setSelfId(socket.id ?? null); useMultiplayerStore.getState().setConnected(true); socket.emit('room:join', { name, role }); });
+    socket.on('server:full', () => { useMultiplayerStore.getState().setServerFull(true); socket.disconnect(); });
+    socket.on('connect', () => { activeSocket = socket; eliminationSent.current = false; useMultiplayerStore.getState().setServerFull(false); useMultiplayerStore.getState().setSelfId(socket.id ?? null); useMultiplayerStore.getState().setConnected(true); socket.emit('room:join', { name, role, mode }); });
     socket.on('disconnect', () => { useMultiplayerStore.getState().setConnected(false); useMultiplayerStore.getState().setPlayers([]); });
     socket.on('connect_error', () => useMultiplayerStore.getState().setConnected(false));
     socket.on('room:players', (list: RemotePlayer[]) => useMultiplayerStore.getState().setPlayers(list));
     socket.on('player:join', (player: RemotePlayer) => useMultiplayerStore.setState((state) => ({ players: [...state.players.filter((item) => item.id !== player.id), player] })));
     socket.on('player:move', (player: RemotePlayer) => useMultiplayerStore.setState((state) => ({ players: [...state.players.filter((item) => item.id !== player.id), player] })));
     socket.on('player:leave', ({ id }: { id: string }) => { useMultiplayerStore.setState((state) => ({ players: state.players.filter((player) => player.id !== id) })); closePeer(id); });
+    socket.on('player:health', ({ id, health, alive }: { id: string; health: number; alive: boolean }) => {
+      const multiplayer = useMultiplayerStore.getState();
+      if (id === multiplayer.selfId) {
+        useGameStore.setState({ playerHealth: Math.max(0, health), playerArmor: 0 });
+        if (!alive && useGameStore.getState().battleRoyaleMode) { useGameStore.getState().eliminateBattleRoyale(); useGameStore.getState().showNotice('Você foi eliminado. A rodada continua para os outros jogadores.'); }
+      } else useMultiplayerStore.setState((state) => ({ players: state.players.map((player) => player.id === id ? { ...player, health, alive } : player) }));
+    });
+    socket.on('br:winner', ({ id, name: winnerName }: { id: string; name: string }) => {
+      const game = useGameStore.getState();
+      if (id === useMultiplayerStore.getState().selfId) { game.eliminateBattleRoyale(true); game.showNotice('Vitória! Você é o último sobrevivente.'); }
+      else if (game.battleRoyaleMode && game.battleRoyalePhase !== 'eliminated') { game.eliminateBattleRoyale(); game.showNotice(`${winnerName} venceu a rodada.`); }
+    });
     socket.on('voice:peers', (list: { id: string }[]) => { for (const peer of list) if (socket.id && socket.id < peer.id) void connectPeer(peer.id, true); });
     socket.on('voice:peer-joined', ({ id }: { id: string }) => { if (socket.id && socket.id < id) void connectPeer(id, true); });
     socket.on('voice:peer-left', ({ id }: { id: string }) => closePeer(id));
@@ -118,6 +136,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
 
     const moveTimer = window.setInterval(() => {
       const game = useGameStore.getState();
+      if (mode === 'battle-royale' && game.battleRoyalePhase === 'eliminated' && !eliminationSent.current) { socket.emit('player:eliminate'); eliminationSent.current = true; }
       socket.volatile.emit('player:move', { x: game.playerPosition[0], z: game.playerPosition[1], yaw: game.playerYaw, walking: Math.hypot(gameInput.moveX, gameInput.moveY) > 0.08, sprinting: gameInput.run, driving: game.isDriving });
       const questSnapshot = JSON.stringify({ quests: game.quests, trackedQuestId: game.trackedQuestId });
       if (questSnapshot !== lastQuestSnapshot.current) { lastQuestSnapshot.current = questSnapshot; socket.emit('quests:update', JSON.parse(questSnapshot)); }
@@ -179,7 +198,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
   const toggleRef = useRef(toggleVoice); toggleRef.current = toggleVoice;
   useEffect(() => { const handler = () => { void toggleRef.current(); }; window.addEventListener('faz:voice-toggle', handler); return () => window.removeEventListener('faz:voice-toggle', handler); }, []);
   if (!active) return null;
-  return <><ChatPanel connected={connected} /><div className="multiplayer-badge"><span className={connected ? 'network-dot online' : 'network-dot'} />{connected ? `${remotePlayers.length + 1} NO DISTRITO` : 'ONLINE INDISPONÍVEL'}<button title={voiceError || (voiceOn ? 'Desativar chat de voz' : 'Ativar microfone')} onClick={() => void toggleVoice()} className={voiceOn ? 'voice-on' : ''}>🎙 {voiceOn ? 'VOZ ATIVA' : 'VOZ'}</button></div></>;
+  return <><ChatPanel connected={connected} /><div className="multiplayer-badge"><span className={connected ? 'network-dot online' : 'network-dot'} />{serverFull ? 'SALA LOTADA · 4/4' : connected ? `${remotePlayers.length + 1}/4 NO DISTRITO` : 'ONLINE INDISPONÍVEL'}<button title={voiceError || (voiceOn ? 'Desativar chat de voz' : 'Ativar microfone')} onClick={() => void toggleVoice()} className={voiceOn ? 'voice-on' : ''}>🎙 {voiceOn ? 'VOZ ATIVA' : 'VOZ'}</button></div></>;
 }
 
 const TOPS = ['#5892ad', '#b96545', '#6b8180', '#c4a66f', '#6e627c', '#a38674', '#3f7a8c'];
@@ -196,6 +215,12 @@ function RemoteAvatar({ player }: { player: RemotePlayer }) {
   latest.current = player;
   const speaking = useMultiplayerStore((state) => state.speaking.includes(player.id));
   const look = useMemo(() => remoteLook(player), [player.name, player.role]);
+  useEffect(() => {
+    if (!root.current || player.mode !== 'battle-royale' || player.alive === false) return;
+    const targetId = `remote:${player.id}`;
+    registerCombatTarget(targetId, root.current, (damage) => sendPlayerDamage(player.id, damage));
+    return () => unregisterCombatTarget(targetId);
+  }, [player.id, player.mode, player.alive]);
   const roleLabel = player.role === 'police' ? 'POLÍCIA' : player.role === 'criminal' ? 'FORAGIDO' : 'CIDADÃO';
   useFrame((_, delta) => {
     const group = root.current; if (!group) return;
@@ -207,7 +232,7 @@ function RemoteAvatar({ player }: { player: RemotePlayer }) {
     group.rotation.y += difference * blend;
     motion.current.speed = target.walking ? (target.sprinting ? 1.8 : 1) : 0;
   });
-  return <group ref={root} position={[player.x, 0, player.z]}>
+  return <group ref={root} position={[player.x, 0, player.z]} visible={player.alive !== false}>
     <Person look={look} motion={motion} />
     <Html position={[0, 2.2, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div className="npc-tag" style={{ borderLeftColor: speaking ? '#8ee3bd' : '#e2c274' }}><b>{player.name}{speaking ? ' · VOZ' : ''}</b><small>{roleLabel}</small></div>

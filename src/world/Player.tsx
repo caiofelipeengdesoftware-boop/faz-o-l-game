@@ -35,15 +35,21 @@ export function Player() {
   const isDriving = useGameStore((state) => state.isDriving);
   const cameraMode = useGameStore((state) => state.cameraMode);
   const playerTeleport = useGameStore((state) => state.playerTeleport);
+  const playerSpawnHeight = useGameStore((state) => state.playerSpawnHeight);
+  const battleRoyaleMode = useGameStore((state) => state.battleRoyaleMode);
+  const battleRoyalePhase = useGameStore((state) => state.battleRoyalePhase);
+  const slowFall = useRef(false);
   const isCrouched = useGameStore((state) => state.isCrouched);
 
   useEffect(() => {
     const body = bodyRef.current;
     if (!body || isDriving) return;
-    const [x, z] = useGameStore.getState().playerPosition;
+    const game = useGameStore.getState();
+    const [x, z] = game.playerPosition;
     lastSafePosition.current = [x, z];
-    body.setEnabled(true); body.setTranslation({ x, y: 0.92, z }, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-  }, [isDriving, playerTeleport]);
+    slowFall.current = game.battleRoyalePhase === 'falling';
+    body.setEnabled(true); body.setTranslation({ x, y: game.playerSpawnHeight, z }, true); body.setGravityScale(slowFall.current ? 0.22 : 1, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  }, [isDriving, playerTeleport, playerSpawnHeight]);
 
   useEffect(() => {
     const contextMenu = (event: MouseEvent) => event.preventDefault();
@@ -57,23 +63,33 @@ export function Player() {
     if (isDriving) { body.setEnabled(false); return; }
     if (!gameInput.enabled) return;
     const dt = Math.min(delta, 0.05);
+    const round = useGameStore.getState();
+    const falling = round.battleRoyaleMode && round.battleRoyalePhase === 'falling';
+    if (falling !== slowFall.current) { slowFall.current = falling; body.setGravityScale(falling ? 0.22 : 1, true); }
+    if (falling && (body.translation().y < 1.13 || (body.translation().y < 18 && Math.abs(body.linvel().y) < 0.3))) {
+      body.setLinvel({ ...body.linvel(), y: 0 }, true);
+      round.landBattleRoyale();
+      round.showNotice('Pouso concluído. Abra uma caixa e fique dentro do círculo azul.');
+    }
+    const locked = round.battleRoyaleMode && ['boarding', 'eliminated', 'victory'].includes(round.battleRoyalePhase);
+    if (round.battleRoyalePhase === 'eliminated' || round.battleRoyalePhase === 'victory') { body.setLinvel({ x: 0, y: 0, z: 0 }, true); return; }
     yaw.current -= gameInput.lookX * dt;
     pitch.current = MathUtils.clamp(pitch.current - gameInput.lookY * dt, -0.32, 0.72);
 
     forward.current.set(Math.sin(yaw.current), 0, Math.cos(yaw.current));
     right.current.set(forward.current.z, 0, -forward.current.x);
-    movement.current.set(0, 0, 0).addScaledVector(forward.current, gameInput.moveY).addScaledVector(right.current, gameInput.moveX);
+    movement.current.set(0, 0, 0).addScaledVector(forward.current, locked ? 0 : gameInput.moveY).addScaledVector(right.current, locked ? 0 : gameInput.moveX);
     const strength = Math.min(1, movement.current.length());
     if (strength > 0.01) movement.current.normalize();
     const velocity = body.linvel();
-    const speed = isCrouched ? 2.15 : gameInput.run ? 6.2 : 4.25;
+    const speed = falling ? 2.5 : isCrouched ? 2.15 : gameInput.run ? 6.2 : 4.25;
     const response = strength > 0.01 ? (gameInput.run ? 12 : 15) : 9;
     body.setLinvel({
       x: MathUtils.damp(velocity.x, movement.current.x * speed * strength, response, dt),
       y: velocity.y,
       z: MathUtils.damp(velocity.z, movement.current.z * speed * strength, response, dt),
     }, true);
-    if (gameInput.jumpPressed && body.translation().y < 1.0 && Math.abs(velocity.y) < 0.12) body.setLinvel({ x: velocity.x, y: 5.1, z: velocity.z }, true);
+    if (!locked && !falling && gameInput.jumpPressed && body.translation().y < 1.0 && Math.abs(velocity.y) < 0.12) body.setLinvel({ x: velocity.x, y: 5.1, z: velocity.z }, true);
 
     const moving = strength > 0.05 && body.translation().y < 1.02;
     gait.current += dt * (gameInput.run ? 12 : 8.4) * strength;
@@ -107,6 +123,11 @@ export function Player() {
       lastSafePosition.current = [position.x, position.z];
     }
     if (store.playerHealth <= 0) {
+      if (store.battleRoyaleMode) {
+        if (store.battleRoyalePhase !== 'eliminated' && store.battleRoyalePhase !== 'victory') { store.eliminateBattleRoyale(); store.showNotice('Você foi eliminado. A rodada continua para os outros jogadores.'); }
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        return;
+      }
       const [safeX, safeZ] = lastSafePosition.current;
       body.setTranslation({ x: safeX, y: 0.92, z: safeZ }, true); body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       store.restorePlayer(); store.refillAllAmmo(); store.resetMission(); store.restorePlayerAt(safeX, safeZ);
@@ -160,7 +181,7 @@ export function Player() {
     const def = WEAPONS[store.weapon]; heat.current = Math.max(0, heat.current - dt * 1.8);
     if (store.reloading && !wasReloading.current) playWeaponReload(def.kind === 'melee' ? 'pistol' : def.kind);
     wasReloading.current = store.reloading;
-    const trigger = gameInput.fire && !store.wheelOpen && def.kind !== 'melee'; const pressed = trigger && !wasFire.current; wasFire.current = gameInput.fire;
+    const trigger = gameInput.fire && !locked && !store.wheelOpen && def.kind !== 'melee'; const pressed = trigger && !wasFire.current; wasFire.current = gameInput.fire;
     if (trigger && fireCooldown.current === 0 && (def.auto || pressed) && !store.reloading) {
       if (!store.spendAmmo()) {
         if (pressed) { playEmptyClick(); if (store.reserves[store.weapon] > 0) store.reloadAmmo(); else store.showNotice('Sem munição. Compre mais no menu de pausa, na aba Armas.'); }
@@ -203,6 +224,10 @@ export function Player() {
   return <RigidBody ref={bodyRef} colliders={false} mass={1} enabledRotations={[false, false, false]} position={[0, 0.92, -8]} linearDamping={0}>
     <CapsuleCollider args={[0.55, 0.34]} friction={0.1} />
     <group ref={modelRef}><group position-y={-0.89}><Person look={look} weapon={{ id: weaponId, skin: weaponSkin }} motion={motion} aim={aimRef} muzzleRef={muzzleFlash} lookRef={lookRef} punch={meleeTimer} /></group></group>
+    {battleRoyaleMode && battleRoyalePhase === 'falling' && <group position-y={3.1}>
+      <mesh position-y={0.78} castShadow><sphereGeometry args={[1.75, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55]} /><meshPhysicalMaterial color="#d9a44f" roughness={0.66} side={2} clearcoat={0.2} /></mesh>
+      {[-1, -0.35, 0.35, 1].map((side) => <mesh key={side} position={[side * 0.48, 0.18, 0]} rotation-z={side * -0.3}><cylinderGeometry args={[0.015, 0.015, 1.4, 5]} /><meshStandardMaterial color="#eee5d0" /></mesh>)}
+    </group>}
     <group ref={firstPersonWeapon} visible={false} position={[0, 0.45, 0]}>
       {weaponId !== 'fist' && <group position={[0.34, -0.02, 0.3]} scale={1.9}><WeaponModel id={weaponId} skin={weaponSkin} /></group>}
       <mesh castShadow position={[0.47, -0.02, 0.09]} rotation-x={-0.2}><capsuleGeometry args={[0.1, 0.45, 4, 7]} /><meshStandardMaterial color="#225b8d" /></mesh>
