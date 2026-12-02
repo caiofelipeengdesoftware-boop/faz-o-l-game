@@ -96,7 +96,7 @@ export function HUD({ onDonate, onMissionStart, onPause, onToggleCamera, onAccep
     <nav className="gta-actions" aria-label="Ações do jogo">
       <button className="hud-icon" title="Celular (P)" aria-label="Abrir celular" onClick={() => useGameStore.getState().togglePhone()}>☎</button>
       <button className="hud-icon" title="Trabalhos (J / direcional para cima)" aria-label="Abrir trabalhos" onClick={() => useGameStore.getState().toggleQuestBoard()}>☷</button>
-      <button className={`hud-icon ${map ? 'is-selected' : ''}`} title="Mapa (M / View)" aria-label="Ampliar mapa" onClick={() => useGameStore.getState().toggleMap()}>▦</button>
+      <button className={`hud-icon ${map ? 'is-selected' : ''}`} title="Mapa (M / View)" aria-label="Ampliar mapa" onClick={() => useGameStore.getState().openPause('map')}>▦</button>
       <button className="hud-icon" title="Trocar câmera (V)" aria-label="Trocar câmera" onClick={onToggleCamera}>◉</button>
       <button className="hud-icon" title="Pausar (Esc / Start)" aria-label="Pausar jogo" onClick={onPause}>Ⅱ</button>
       <button className="hud-icon support-icon" title="Apoiar o desenvolvimento" aria-label="Apoiar o jogo" onClick={onDonate}>♡</button>

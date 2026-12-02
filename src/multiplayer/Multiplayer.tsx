@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { ChatPanel } from './ChatPanel';
-import { create } from 'zustand';
 import { io, type Socket } from 'socket.io-client';
 import { MathUtils, type Group } from 'three';
 import { useGameStore } from '../state';
@@ -10,24 +9,12 @@ import type { QuestId, QuestProgress } from '../state/slices/questSlice';
 import { gameInput } from '../systems/gameInput';
 import { registerCombatTarget, unregisterCombatTarget } from '../systems/combatTargets';
 import { newMotion, Person, type PersonLook } from '../world/Person';
-
-export type GameRole = 'police' | 'civilian' | 'criminal';
-export type RemotePlayer = { id: string; name: string; role: GameRole; mode?: 'city' | 'battle-royale'; health?: number; alive?: boolean; x: number; z: number; yaw: number; walking: boolean; sprinting: boolean; driving: boolean };
-export type ChatMessage = { id: string; name: string; role: GameRole; text: string; at: number };
-type MultiplayerState = { messages: ChatMessage[]; voiceOn: boolean; selfId: string | null; serverFull: boolean; addMessage: (message: ChatMessage) => void; setVoiceOn: (value: boolean) => void; setSelfId: (id: string | null) => void; setServerFull: (value: boolean) => void; connected: boolean; players: RemotePlayer[]; speaking: string[]; setConnected: (value: boolean) => void; setPlayers: (players: RemotePlayer[]) => void; setSpeaking: (id: string, value: boolean) => void };
-export const useMultiplayerStore = create<MultiplayerState>((set) => ({
-  messages: [], voiceOn: false, selfId: null, serverFull: false, addMessage: (message) => set((state) => ({ messages: [...state.messages.slice(-39), message] })), setVoiceOn: (voiceOn) => set({ voiceOn }), setSelfId: (selfId) => set({ selfId }), setServerFull: (serverFull) => set({ serverFull }),
-  connected: false, players: [], speaking: [], setConnected: (connected) => set({ connected }), setPlayers: (players) => set({ players }),
-  setSpeaking: (id, value) => set((state) => ({ speaking: value ? Array.from(new Set([...state.speaking, id])) : state.speaking.filter((item) => item !== id) })),
-}));
-
-let activeSocket: Socket | null = null;
-export function sendChat(text: string) { activeSocket?.emit('chat:send', { text }); }
-export function sendPlayerDamage(targetId: string, damage: number) { activeSocket?.emit('player:damage', { targetId, damage }); }
+import { useMultiplayerStore, type ChatMessage, type GameRole, type RemotePlayer } from './store';
+import { clearOnlineSocket, sendPlayerDamage, setOnlineSocket, startOnlineSession } from './session';
 
 type PeerAudio = { connection: RTCPeerConnection; panner: PannerNode | null; pendingIce: RTCIceCandidateInit[] };
 
-export function MultiplayerOverlay({ active }: { active: boolean }) {
+export function MultiplayerOverlay({ active, visible = true }: { active: boolean; visible?: boolean }) {
   const [voiceOn, setVoiceOn] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const socketRef = useRef<Socket | null>(null);
@@ -39,9 +26,19 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
   const lastQuestSnapshot = useRef('');
   const lastMissionSnapshot = useRef('');
   const eliminationSent = useRef(false);
+  const visibleRef = useRef(visible); visibleRef.current = visible;
+  const voiceOnRef = useRef(false);
   const connected = useMultiplayerStore((state) => state.connected);
-  const remotePlayers = useMultiplayerStore((state) => state.players);
   const serverFull = useMultiplayerStore((state) => state.serverFull);
+  const onlineCount = useMultiplayerStore((state) => state.onlineCount);
+  const playerLimit = useMultiplayerStore((state) => state.playerLimit);
+  const [settingsRevision, setSettingsRevision] = useState(0);
+
+  useEffect(() => {
+    const changed = () => { useMultiplayerStore.getState().setConnected(false); setSettingsRevision((value) => value + 1); };
+    window.addEventListener('faz:multiplayer-settings-change', changed);
+    return () => window.removeEventListener('faz:multiplayer-settings-change', changed);
+  }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -61,7 +58,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
       peers.current.delete(id); useMultiplayerStore.getState().setSpeaking(id, false);
     };
     const connectPeer = async (id: string, shouldOffer: boolean) => {
-      if (!microphone.current || peers.current.has(id)) return;
+      if (!microphone.current || peers.current.has(id) || peers.current.size >= 8) return;
       const context = audioContext.current;
       if (!context) return;
       const connection = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
@@ -82,13 +79,25 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
 
     socket.on('chat:message', (message: ChatMessage) => useMultiplayerStore.getState().addMessage(message));
     socket.on('server:full', () => { useMultiplayerStore.getState().setServerFull(true); socket.disconnect(); });
-    socket.on('connect', () => { activeSocket = socket; eliminationSent.current = false; useMultiplayerStore.getState().setServerFull(false); useMultiplayerStore.getState().setSelfId(socket.id ?? null); useMultiplayerStore.getState().setConnected(true); socket.emit('room:join', { name, role, mode }); });
-    socket.on('disconnect', () => { useMultiplayerStore.getState().setConnected(false); useMultiplayerStore.getState().setPlayers([]); });
+    socket.on('connect', () => { setOnlineSocket(socket); eliminationSent.current = false; useMultiplayerStore.getState().setServerFull(false); useMultiplayerStore.getState().setSelfId(socket.id ?? null); useMultiplayerStore.getState().setConnected(false); socket.emit('room:join', { name, role, mode }); });
+    socket.on('room:joined', () => {
+      useMultiplayerStore.getState().setConnected(true);
+      if (visibleRef.current) { startOnlineSession(); if (voiceOnRef.current) socket.emit('voice:join'); }
+    });
+    socket.on('disconnect', () => {
+      clearOnlineSocket(socket);
+      useMultiplayerStore.getState().setConnected(false); useMultiplayerStore.getState().setPlayers([]);
+      for (const id of peers.current.keys()) closePeer(id);
+    });
     socket.on('connect_error', () => useMultiplayerStore.getState().setConnected(false));
     socket.on('room:players', (list: RemotePlayer[]) => useMultiplayerStore.getState().setPlayers(list));
+    socket.on('room:count', ({ count, limit }: { count: number; limit: number }) => useMultiplayerStore.getState().setOnlineCount(count, limit));
+    socket.on('br:count', ({ alive }: { alive: number }) => useMultiplayerStore.getState().setBattleRoyaleAliveCount(alive));
     socket.on('player:join', (player: RemotePlayer) => useMultiplayerStore.setState((state) => ({ players: [...state.players.filter((item) => item.id !== player.id), player] })));
     socket.on('player:move', (player: RemotePlayer) => useMultiplayerStore.setState((state) => ({ players: [...state.players.filter((item) => item.id !== player.id), player] })));
+    socket.on('player:hide', ({ id }: { id: string }) => useMultiplayerStore.setState((state) => ({ players: state.players.filter((player) => player.id !== id) })));
     socket.on('player:leave', ({ id }: { id: string }) => { useMultiplayerStore.setState((state) => ({ players: state.players.filter((player) => player.id !== id) })); closePeer(id); });
+    socket.on('player:eliminated', ({ id }: { id: string }) => useMultiplayerStore.setState((state) => ({ players: state.players.map((player) => player.id === id ? { ...player, alive: false, health: 0 } : player) })));
     socket.on('player:health', ({ id, health, alive }: { id: string; health: number; alive: boolean }) => {
       const multiplayer = useMultiplayerStore.getState();
       if (id === multiplayer.selfId) {
@@ -137,7 +146,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
     const moveTimer = window.setInterval(() => {
       const game = useGameStore.getState();
       if (mode === 'battle-royale' && game.battleRoyalePhase === 'eliminated' && !eliminationSent.current) { socket.emit('player:eliminate'); eliminationSent.current = true; }
-      socket.volatile.emit('player:move', { x: game.playerPosition[0], z: game.playerPosition[1], yaw: game.playerYaw, walking: Math.hypot(gameInput.moveX, gameInput.moveY) > 0.08, sprinting: gameInput.run, driving: game.isDriving });
+      socket.volatile.emit('player:move', { x: game.playerPosition[0], z: game.playerPosition[1], yaw: game.playerYaw, walking: Math.hypot(gameInput.moveX, gameInput.moveY) > 0.08, sprinting: gameInput.run, driving: game.isDriving, area: game.isInside ? game.interiorKind : 'city' });
       const questSnapshot = JSON.stringify({ quests: game.quests, trackedQuestId: game.trackedQuestId });
       if (questSnapshot !== lastQuestSnapshot.current) { lastQuestSnapshot.current = questSnapshot; socket.emit('quests:update', JSON.parse(questSnapshot)); }
       const missionSnapshot = JSON.stringify({ missionPhase: game.missionPhase, enemiesRemaining: game.enemiesRemaining });
@@ -154,7 +163,7 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
           panner.positionX.setTargetAtTime(player.x, context.currentTime, 0.1); panner.positionY.setTargetAtTime(1.5, context.currentTime, 0.1); panner.positionZ.setTargetAtTime(player.z, context.currentTime, 0.1);
         }
       }
-    }, 50);
+    }, 100);
     const talkTimer = window.setInterval(() => {
       const analyser = micAnalyser.current; const data = micData.current;
       if (!analyser || !data) return;
@@ -166,19 +175,20 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
 
     return () => {
       window.clearInterval(moveTimer); window.clearInterval(talkTimer);
-      socket.emit('voice:leave'); socket.disconnect(); socketRef.current = null;
+      socket.emit('voice:leave'); clearOnlineSocket(socket); socket.disconnect(); socketRef.current = null;
       for (const id of peers.current.keys()) closePeer(id);
       microphone.current?.getTracks().forEach((track) => track.stop()); microphone.current = null;
+      voiceOnRef.current = false; setVoiceOn(false); useMultiplayerStore.getState().setVoiceOn(false);
       micAnalyser.current?.disconnect(); micAnalyser.current = null; micData.current = null;
       void audioContext.current?.close(); audioContext.current = null;
       useMultiplayerStore.getState().setConnected(false); useMultiplayerStore.getState().setPlayers([]); useMultiplayerStore.getState().setSpeaking('self', false);
     };
-  }, [active]);
+  }, [active, settingsRevision]);
 
   const toggleVoice = async () => {
     setVoiceError('');
     if (voiceOn) {
-      socketRef.current?.emit('voice:leave');
+      voiceOnRef.current = false; socketRef.current?.emit('voice:leave');
       for (const id of peers.current.keys()) { peers.current.get(id)?.connection.close(); peers.current.delete(id); }
       microphone.current?.getTracks().forEach((track) => track.stop()); microphone.current = null;
       micAnalyser.current?.disconnect(); micAnalyser.current = null; micData.current = null;
@@ -191,14 +201,14 @@ export function MultiplayerOverlay({ active }: { active: boolean }) {
       const source = audioContext.current.createMediaStreamSource(stream);
       const analyser = audioContext.current.createAnalyser(); analyser.fftSize = 256; source.connect(analyser);
       micAnalyser.current = analyser; micData.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-      socketRef.current?.emit('voice:join'); setVoiceOn(true); useMultiplayerStore.getState().setVoiceOn(true);
+      voiceOnRef.current = true; socketRef.current?.emit('voice:join'); setVoiceOn(true); useMultiplayerStore.getState().setVoiceOn(true);
     } catch (error) { setVoiceError(error instanceof Error ? error.message : 'Microfone indisponível'); }
   };
 
   const toggleRef = useRef(toggleVoice); toggleRef.current = toggleVoice;
   useEffect(() => { const handler = () => { void toggleRef.current(); }; window.addEventListener('faz:voice-toggle', handler); return () => window.removeEventListener('faz:voice-toggle', handler); }, []);
-  if (!active) return null;
-  return <><ChatPanel connected={connected} /><div className="multiplayer-badge"><span className={connected ? 'network-dot online' : 'network-dot'} />{serverFull ? 'SALA LOTADA · 4/4' : connected ? `${remotePlayers.length + 1}/4 NO DISTRITO` : 'ONLINE INDISPONÍVEL'}<button title={voiceError || (voiceOn ? 'Desativar chat de voz' : 'Ativar microfone')} onClick={() => void toggleVoice()} className={voiceOn ? 'voice-on' : ''}>🎙 {voiceOn ? 'VOZ ATIVA' : 'VOZ'}</button></div></>;
+  if (!active || !visible) return null;
+  return <><ChatPanel connected={connected} /><div className="multiplayer-badge"><span className={connected ? 'network-dot online' : 'network-dot'} />{serverFull ? `SERVIDOR LOTADO · ${playerLimit}/${playerLimit}` : connected ? `${onlineCount}/${playerLimit} ONLINE` : 'CONECTANDO'}<button title={voiceError || (voiceOn ? 'Desativar chat de voz' : 'Ativar microfone')} onClick={() => void toggleVoice()} className={voiceOn ? 'voice-on' : ''}>🎙 {voiceOn ? 'VOZ ATIVA' : 'VOZ'}</button></div></>;
 }
 
 const TOPS = ['#5892ad', '#b96545', '#6b8180', '#c4a66f', '#6e627c', '#a38674', '#3f7a8c'];
@@ -208,6 +218,20 @@ function remoteLook(player: RemotePlayer): PersonLook {
   if (player.role === 'police') return { skin: skins[seed % 5], top: '#1f3556', bottom: '#17263d', outfit: 'uniform', hair: 'police-cap', badge: true };
   if (player.role === 'criminal') return { skin: skins[seed % 5], top: '#2a2d30', bottom: '#1d1f22', outfit: 'hoodie', hair: 'beanie', hairColor: '#111', mask: seed % 2 === 0 };
   return { skin: skins[seed % 5], top: TOPS[seed % TOPS.length], bottom: '#2d333a', hair: (['short', 'long', 'curly', 'bun', 'cap'] as const)[seed % 5], hairColor: '#2b211c', shortSleeves: seed % 2 === 0 };
+}
+
+function RemoteVehicleVisual({ color }: { color: string }) {
+  return <group>
+    <mesh castShadow position={[0, 0.54, 0]}><boxGeometry args={[1.78, 0.48, 4.25]} /><meshPhysicalMaterial color={color} metalness={0.56} roughness={0.28} clearcoat={0.7} /></mesh>
+    <mesh castShadow position={[0, 1.02, -0.14]}><boxGeometry args={[1.43, 0.62, 1.88]} /><meshPhysicalMaterial color={color} metalness={0.48} roughness={0.3} clearcoat={0.64} /></mesh>
+    <mesh position={[0, 1.02, 0.84]} rotation-x={-0.48}><boxGeometry args={[1.33, 0.43, 0.045]} /><meshPhysicalMaterial color="#263f4a" metalness={0.22} roughness={0.18} /></mesh>
+    <mesh position={[0, 1.02, -1.1]} rotation-x={0.48}><boxGeometry args={[1.28, 0.42, 0.045]} /><meshPhysicalMaterial color="#263f4a" metalness={0.22} roughness={0.18} /></mesh>
+    {[-1, 1].flatMap((side) => [-1, 1].map((axle) => <group key={`${side}-${axle}`} position={[side * 0.91, 0.34, axle * 1.37]} rotation-z={Math.PI / 2}>
+      <mesh castShadow><cylinderGeometry args={[0.34, 0.34, 0.22, 18]} /><meshStandardMaterial color="#171a1d" roughness={0.9} /></mesh>
+      <mesh position={[0, side * 0.12, 0]}><cylinderGeometry args={[0.17, 0.17, 0.02, 16]} /><meshStandardMaterial color="#aeb4b6" metalness={0.82} roughness={0.3} /></mesh>
+    </group>))}
+    {[-0.54, 0.54].map((x) => <mesh key={x} position={[x, 0.52, 2.14]}><boxGeometry args={[0.34, 0.13, 0.035]} /><meshStandardMaterial color="#e5e7dc" emissive="#e2e8dd" emissiveIntensity={0.3} /></mesh>)}
+  </group>;
 }
 
 function RemoteAvatar({ player }: { player: RemotePlayer }) {
@@ -222,6 +246,7 @@ function RemoteAvatar({ player }: { player: RemotePlayer }) {
     return () => unregisterCombatTarget(targetId);
   }, [player.id, player.mode, player.alive]);
   const roleLabel = player.role === 'police' ? 'POLÍCIA' : player.role === 'criminal' ? 'FORAGIDO' : 'CIDADÃO';
+  const vehicleColor = player.role === 'police' ? '#263d61' : player.role === 'criminal' ? '#303337' : '#71868a';
   useFrame((_, delta) => {
     const group = root.current; if (!group) return;
     const target = latest.current;
@@ -233,7 +258,7 @@ function RemoteAvatar({ player }: { player: RemotePlayer }) {
     motion.current.speed = target.walking ? (target.sprinting ? 1.8 : 1) : 0;
   });
   return <group ref={root} position={[player.x, 0, player.z]} visible={player.alive !== false}>
-    <Person look={look} motion={motion} />
+    {player.driving ? <RemoteVehicleVisual color={vehicleColor} /> : <Person look={look} motion={motion} />}
     <Html position={[0, 2.2, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div className="npc-tag" style={{ borderLeftColor: speaking ? '#8ee3bd' : '#e2c274' }}><b>{player.name}{speaking ? ' · VOZ' : ''}</b><small>{roleLabel}</small></div>
     </Html>
@@ -242,5 +267,9 @@ function RemoteAvatar({ player }: { player: RemotePlayer }) {
 
 export function RemotePlayers() {
   const players = useMultiplayerStore((state) => state.players);
-  return <group>{players.map((player) => <RemoteAvatar key={player.id} player={player} />)}</group>;
+  const [px, pz] = useGameStore((state) => state.playerPosition);
+  const area = useGameStore((state) => state.isInside ? state.interiorKind : 'city');
+  const nearby = players.filter((player) => player.ready !== false && (player.area ?? 'city') === area && Math.hypot(player.x - px, player.z - pz) < 155)
+    .sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz)).slice(0, 24);
+  return <group>{nearby.map((player) => <RemoteAvatar key={player.id} player={player} />)}</group>;
 }

@@ -3,6 +3,7 @@ import { CAST } from '../data/story';
 import { getAudioMix, setAudioMix } from '../systems/audio';
 import { speakCharacter, stopVoice } from '../systems/voices';
 import { getControllerLabel, getControllerSettings, updateControllerSettings, type ControllerProfile } from '../systems/controllerSettings';
+import { useMultiplayerStore } from '../multiplayer/store';
 
 export type MenuPage = 'title' | 'online' | 'intro' | 'credits' | 'settings' | 'pause' | 'cast';
 type GameRole = 'police' | 'civilian' | 'criminal';
@@ -32,10 +33,10 @@ export function AdvancedSettings() {
   </section>;
 }
 
-export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, controllerName, timeOfDay, weather, physicsStatus, onRetryPhysics, onNewGame, onOnlineStart, onStoryStart, onContinue, onCredits, onSettings, onOnline, onCast, onBack, onStoryNext, onStorySkip, onToggleSound, onToggleCamera, onToggleTime, onToggleWeather, onPauseResume, onPauseSave, onReturnTitle }: {
-  page: MenuPage; storyIndex: number; hasSave: boolean; soundEnabled: boolean; cameraMode: 'third' | 'first'; controllerName: string; timeOfDay: 'day' | 'night'; weather: 'clear' | 'rain';
+export function MainMenu({ page, storyIndex, soundEnabled, cameraMode, controllerName, timeOfDay, weather, physicsStatus, onRetryPhysics, onNewGame, onOnlineStart, onCredits, onSettings, onOnline, onCast, onBack, onStoryNext, onStorySkip, onToggleSound, onToggleCamera, onToggleTime, onToggleWeather, onPauseResume, onPauseSave, onReturnTitle }: {
+  page: MenuPage; storyIndex: number; soundEnabled: boolean; cameraMode: 'third' | 'first'; controllerName: string; timeOfDay: 'day' | 'night'; weather: 'clear' | 'rain';
   physicsStatus: 'loading' | 'ready' | 'error'; onRetryPhysics: () => void;
-  onNewGame: () => void; onOnlineStart: (mode: OnlineMode) => void; onStoryStart: () => void; onContinue: () => void; onCredits: () => void; onSettings: () => void; onOnline: () => void; onCast: () => void; onBack: () => void;
+  onNewGame: () => void; onOnlineStart: (mode: OnlineMode) => void; onCredits: () => void; onSettings: () => void; onOnline: () => void; onCast: () => void; onBack: () => void;
   onStoryNext: () => void; onStorySkip: () => void; onToggleSound: () => void; onToggleCamera: () => void; onToggleTime: () => void; onToggleWeather: () => void;
   onPauseResume: () => void; onPauseSave: () => void; onReturnTitle: () => void;
 }) {
@@ -43,15 +44,20 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
   const [role, setRole] = useState<GameRole>(() => {
     try { const saved = localStorage.getItem('faz-o-l-online-role'); return saved === 'police' || saved === 'criminal' ? saved : 'civilian'; } catch { return 'civilian'; }
   });
+  const connected = useMultiplayerStore((state) => state.connected);
+  const serverFull = useMultiplayerStore((state) => state.serverFull);
+  const onlineCount = useMultiplayerStore((state) => state.onlineCount);
+  const playerLimit = useMultiplayerStore((state) => state.playerLimit);
   const [playerName, setPlayerName] = useState(() => {
     try { return localStorage.getItem('faz-o-l-player-name') ?? ''; } catch { return ''; }
   });
   const [serverAddress, setServerAddress] = useState(() => {
     try { return localStorage.getItem('faz-o-l-server-url') ?? ''; } catch { return ''; }
   });
-  const [onlineMode, setOnlineMode] = useState<OnlineMode>('battle-royale');
-  const chooseOnlineMode = (next: OnlineMode) => setOnlineMode(next);
-  const selectRole = (next: GameRole) => { setRole(next); try { localStorage.setItem('faz-o-l-online-role', next); } catch { /* role choice is optional */ } };
+  const [onlineMode, setOnlineMode] = useState<OnlineMode>(() => { try { return localStorage.getItem('faz-o-l-game-mode') === 'city' ? 'city' : 'battle-royale'; } catch { return 'battle-royale'; } });
+  const signalNetworkChange = () => window.dispatchEvent(new Event('faz:multiplayer-settings-change'));
+  const chooseOnlineMode = (next: OnlineMode) => { setOnlineMode(next); try { localStorage.setItem('faz-o-l-game-mode', next); } catch { /* mode is optional */ } signalNetworkChange(); };
+  const selectRole = (next: GameRole) => { setRole(next); try { localStorage.setItem('faz-o-l-online-role', next); } catch { /* role choice is optional */ } signalNetworkChange(); };
   const changePlayerName = (value: string) => {
     const next = value.slice(0, 24); setPlayerName(next);
     try { localStorage.setItem('faz-o-l-player-name', next); } catch { /* player name is optional */ }
@@ -97,31 +103,33 @@ export function MainMenu({ page, storyIndex, hasSave, soundEnabled, cameraMode, 
 
   return <main className={`main-menu-screen page-${page}`}>
     {page === 'online' && <article className="menu-panel online-lobby"><div className="eyebrow">DISTRITO · MULTIPLAYER</div><h2>Entre na<br /><em>mesma cidade.</em></h2><p>Jogue online ou conecte outros PCs na mesma rede. Use um controle conectado ao computador ou teclado e mouse.</p>
-      <label className="lobby-field"><span>SEU NOME</span><input value={playerName} onChange={(event) => changePlayerName(event.target.value)} maxLength={24} placeholder="Como os outros vão te ver" autoComplete="nickname" /></label>
+      <label className="lobby-field"><span>SEU NOME</span><input value={playerName} onChange={(event) => changePlayerName(event.target.value)} onBlur={signalNetworkChange} maxLength={24} placeholder="Como os outros vão te ver" autoComplete="nickname" /></label>
       <div className="lobby-mode-row"><span>MODO DE JOGO</span><div className="lobby-mode-choices">
-        <button type="button" className={onlineMode === 'battle-royale' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('battle-royale')}><b>BATTLE ROYALE</b><small>Até 4 · salte, equipe-se e sobreviva</small></button>
-        <button type="button" className={onlineMode === 'city' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('city')}><b>CIDADE LIVRE</b><small>Explore Aurora e jogue missões</small></button>
+        <button type="button" className={onlineMode === 'battle-royale' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('battle-royale')}><b>BATTLE ROYALE</b><small>Até 100 online · avião, baús e zona segura</small></button>
+        <button type="button" className={onlineMode === 'city' ? 'is-selected' : ''} onClick={() => chooseOnlineMode('city')}><b>CIDADE LIVRE ONLINE</b><small>Explore Aurora e encontre outros jogadores</small></button>
       </div></div>
-      <label className="lobby-field"><span>ENDEREÇO DO SERVIDOR <small>AUTOMÁTICO</small></span><input value={serverAddress} onChange={(event) => changeServerAddress(event.target.value)} placeholder="Vazio = usar este endereço" inputMode="url" autoCapitalize="off" spellCheck={false} /></label>
-      <button type="button" className="server-auto-button" onClick={() => changeServerAddress('')}>Usar automático</button>
+      <label className="lobby-field"><span>ENDEREÇO DO SERVIDOR <small>AUTOMÁTICO</small></span><input value={serverAddress} onChange={(event) => changeServerAddress(event.target.value)} onBlur={signalNetworkChange} placeholder="Vazio = usar este endereço" inputMode="url" autoCapitalize="off" spellCheck={false} /></label>
+      <button type="button" className="server-auto-button" onClick={() => { changeServerAddress(''); signalNetworkChange(); }}>Usar automático</button>
       <div className="lobby-network-note"><span aria-hidden="true">◎</span><div><strong>Conexão automática por padrão</strong><small>Deixe vazio para conectar ao endereço onde abriu o jogo. Se o site está no Netlify, informe a URL Render nesta opção ou nas configurações do Netlify.</small></div></div>
+      <div className={`lobby-connection-state ${serverFull ? 'is-full' : connected ? 'is-connected' : ''}`}><i />{serverFull ? `Servidor cheio · ${playerLimit}/${playerLimit}` : connected ? `Conectado · ${onlineCount}/${playerLimit} jogadores online` : 'Conectando ao servidor online…'}</div>
       <div className="eyebrow lobby-role-heading">ESCOLHA SEU PAPEL</div><div className="role-choices">
       {([['police', 'Polícia', 'Investigar ocorrências'], ['civilian', 'Cidadão', 'Explorar e testemunhar'], ['criminal', 'Foragido', 'Cooperar nas missões']] as const).map(([value, title, detail]) => <button key={value} className={role === value ? 'role-choice selected' : 'role-choice'} onClick={() => selectRole(value)}><strong>{title}</strong><small>{detail}</small></button>)}
-    </div><button className="menu-primary online-start" onClick={() => onOnlineStart(onlineMode)} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? onlineMode === 'battle-royale' ? 'Entrar no Battle Royale' : 'Entrar na cidade' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button><button className="online-back" onClick={onBack}>Voltar</button></article>}
+    </div><button className="menu-primary online-start" onClick={() => onOnlineStart(onlineMode)} disabled={physicsStatus !== 'ready' || !connected || serverFull}>{physicsStatus !== 'ready' ? physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…' : serverFull ? 'Servidor lotado' : !connected ? 'Aguardando conexão online…' : onlineMode === 'battle-royale' ? 'Entrar no Battle Royale' : 'Entrar na cidade online'} <span>→</span></button><button className="online-back" onClick={onBack}>Voltar</button></article>}
     <div className="menu-topline"><span>FAZ O L</span><span>UM JOGO DE INVESTIGAÇÃO</span><span>REPÚBLICA DE AURORA</span></div>
-    {page === 'title' && <div className="title-layout"><div className="title-menu"><div className="menu-emblem">L</div><div className="eyebrow">CIDADE · INVESTIGAÇÃO · ESCOLHAS</div><h1>FAZ O L</h1><p className="menu-subtitle">A verdade tem um preço.</p><div className="menu-actions">
-      <button className="menu-primary" onClick={onNewGame} disabled={physicsStatus !== 'ready'}>{physicsStatus === 'ready' ? 'Nova partida' : physicsStatus === 'error' ? 'Física indisponível' : 'Preparando cidade…'} <span>→</span></button>
-      <button disabled={!hasSave || physicsStatus !== 'ready'} onClick={onContinue}>Continuar <span>↗</span></button>
+    {page === 'title' && <div className="title-layout"><div className="title-menu"><div className="menu-emblem">L</div><div className="eyebrow">JOGO ONLINE · ATÉ 100 JOGADORES</div><h1>FAZ O L</h1><p className="menu-subtitle">Entre na partida. Dispute Aurora.</p>
+      <div className="title-feature"><span>OPERAÇÃO AURORA</span><b>A tempestade está chegando</b><small>Salte do avião, procure baús e corra para a zona segura com os outros jogadores.</small></div>
+      <div className="menu-actions">
+      <button className="menu-primary title-battle-button" onClick={onOnline}>Entrar no lobby online <span>↗</span></button>
+      <button onClick={onNewGame}>Cidade livre online <span>◎</span></button>
       <div className="menu-grid">
-        <button onClick={onOnline}>Sessão online <span>◎</span></button><button onClick={onCast}>Elenco <span>☰</span></button>
-        <button onClick={onStoryStart} disabled={physicsStatus !== 'ready'}>Prólogo <span>▶</span></button><button onClick={onSettings}>Configurações <span>⚙</span></button>
+        <button onClick={onCast}>Personagens <span>☰</span></button>
+        <button onClick={onSettings}>Configurações <span>⚙</span></button><button onClick={onCredits}>Créditos <span>✦</span></button>
       </div>
-      <button className="menu-quiet" onClick={onCredits}>Créditos <span>✦</span></button>
-    </div>{physicsStatus === 'error' ? <button className="menu-footnote" onClick={onRetryPhysics}>Não foi possível preparar a física · tentar novamente</button> : <small className="menu-footnote">{physicsStatus === 'ready' ? 'Use fones de ouvido · Teclado, mouse, gamepad e toque' : 'Preparando física e cidade…'}</small>}</div>
-      <aside className="case-card"><div className="eyebrow">CASO 001 · EM ABERTO</div><h3>Contratos suspeitos</h3><p>Uma denúncia, uma empresa de fachada e um secretário que nunca se suja. Siga o dinheiro até quem manda.</p>
-        <ul><li><b>01</b> Depósito industrial: recupere as provas</li><li><b>02</b> Marina viu tudo e tem medo de falar</li><li><b>03</b> Persiga Tavinho antes que ele escape</li></ul>
-        <div className="case-tags"><span>Investigação</span><span>Tiroteio</span><span>Perseguição</span></div>
-        <div className="case-keys"><kbd>WASD</kbd> mover <kbd>Shift</kbd> correr <kbd>E</kbd> interagir <kbd>J</kbd> trabalhos <kbd>M</kbd> mapa</div></aside></div>}
+      </div>{physicsStatus === 'error' ? <button className="menu-footnote" onClick={onRetryPhysics}>Não foi possível preparar a física · tentar novamente</button> : <small className="menu-footnote">{physicsStatus === 'ready' ? 'Teclado, mouse, controle e toque · multiplayer no mesmo servidor' : 'Preparando o jogo…'}</small>}</div>
+      <aside className="case-card title-royale-card"><div className="eyebrow">AURORA ROYALE · 100 ONLINE</div><h3>Último em pé.</h3><p>Uma ilha urbana, um avião e um círculo que fecha. Pegue equipamento nos baús e sobreviva aos outros jogadores.</p>
+        <ul><li><b>01</b> Escolha onde saltar do avião</li><li><b>02</b> Encontre armas, munição, cura e coletes</li><li><b>03</b> Acompanhe a zona segura no mapa</li></ul>
+        <div className="case-tags"><span>11 baús</span><span>Zona dinâmica</span><span>Até 100 jogadores</span></div>
+        <div className="case-keys"><kbd>WASD</kbd> mover <kbd>E</kbd> abrir baú <kbd>RT</kbd> atirar <kbd>M</kbd> mapa</div></aside></div>}
     {page === 'intro' && <article className="story-card"><div className="eyebrow">PRÓLOGO · {String(storyIndex + 1).padStart(2, '0')} / {String(STORY.length).padStart(2, '0')}</div><h2>{STORY[storyIndex].title}</h2><p>{STORY[storyIndex].text}</p><div className="story-progress"><span style={{ width: `${((storyIndex + 1) / STORY.length) * 100}%` }} /></div><button className="menu-primary" onClick={onStoryNext}>{storyIndex === STORY.length - 1 ? 'Entrar na cidade' : 'Continuar'} <span>→</span></button><button className="story-skip" onClick={onStorySkip}>Pular prólogo e entrar na cidade</button><small>Texto narrado pela voz disponível no seu navegador</small></article>}
     {page === 'settings' && <article className="menu-panel settings-panel"><div className="eyebrow">PREFERÊNCIAS</div><h2>Configurações</h2><AdvancedSettings /><button className="setting-row" onClick={onToggleSound}><span>Áudio e vozes</span><b>{soundEnabled ? 'LIGADOS' : 'DESLIGADOS'}</b></button><button className="setting-row" onClick={onToggleCamera}><span>Câmera padrão</span><b>{cameraMode === 'third' ? '3ª PESSOA' : '1ª PESSOA'}</b></button><button className="setting-row" onClick={onToggleTime}><span>Horário da cidade</span><b>{timeOfDay === 'day' ? 'DIA' : 'NOITE'}</b></button><button className="setting-row" onClick={onToggleWeather}><span>Clima</span><b>{weather === 'clear' ? 'SECO' : 'CHUVA'}</b></button><button className="setting-row" onClick={changeProfile}><span>Layout do controle</span><b>{profileNames[controllerSettings.profile]}</b></button><button className="setting-row" onClick={() => changeSetting('sensitivity', [0.8, 1.1, 1.4, 1.7, 2, 2.3], 1)}><span>Sensibilidade do RS</span><b>{controllerSettings.sensitivity.toFixed(1)} · clique para ajustar</b></button><button className="setting-row" onClick={() => changeSetting('deadzone', [0.08, 0.12, 0.16, 0.2, 0.24], 1)}><span>Zona morta LS / RS</span><b>{Math.round(controllerSettings.deadzone * 100)}% · clique para ajustar</b></button><button className="setting-row" onClick={() => setControllerSettings(updateControllerSettings({ invertY: !controllerSettings.invertY }))}><span>Inverter eixo vertical do RS</span><b>{controllerSettings.invertY ? 'SIM' : 'NÃO'}</b></button><p>{controllerName ? `Conectado: ${getControllerLabel(controllerName)} · ${controllerName}` : 'Conecte o controle USB e pressione qualquer botão para detectá-lo.'} A/× confirma; direcional/LS navega. A pé: LS move, A/× corre, X/□ pula, Y/△ interage, LT/L2 mira, RT/R2 atira, B/○ recarrega, RB/R1 cobre, L3 agacha, R3 olha para trás. No carro: LS vira, LT/L2 freia ou dá ré, RT/R2 acelera, RB/A freia de mão, L3 buzina, direcional muda rádio/luzes, View troca a câmera. Start pausa. V alterna a câmera no teclado.</p><button className="menu-primary" onClick={onBack}>Voltar ao menu <span>↵</span></button></article>}
     {page === 'pause' && <article className="menu-panel"><div className="eyebrow">PLANTÃO PAUSADO</div><h2>Respire.<br /><em>Reavalie o caso.</em></h2><p>O mundo fica em pausa enquanto este menu estiver aberto.</p><div className="menu-actions"><button className="menu-primary" onClick={onPauseResume}>Retomar jogo <span>→</span></button><button onClick={onPauseSave}>Salvar progresso <span>↗</span></button><button onClick={onSettings}>Configurações <span>⚙</span></button><button onClick={onReturnTitle}>Voltar ao menu inicial <span>⌂</span></button></div></article>}

@@ -51,7 +51,7 @@ export function Phone() {
       {app === 'home' ? <div className="phone-home">
         <div className="phone-greeting"><small>REPUTAÇÃO</small><strong>{reputation}</strong><div className="phone-bar"><i style={{ width: `${reputation}%` }} /></div></div>
         <div className="phone-apps">{apps.map((item) => <button key={item.id} data-pad-default={item.id === 'quests' ? '' : undefined} onClick={() => setApp(item.id)}><span className="phone-icon">{item.icon}{item.badge ? <em>{item.badge}</em> : null}</span>{item.label}</button>)}</div>
-        <button className="phone-map" onClick={() => { close(); useGameStore.getState().toggleMap(); }}>▦ Abrir mapa da cidade</button>
+        <button className="phone-map" onClick={() => { close(); useGameStore.getState().openPause('map'); }}>▦ Abrir mapa da cidade</button>
       </div> : <div className="phone-app">
         <header><button data-pad-default onClick={() => setApp('home')} aria-label="Voltar">‹</button><strong>{apps.find((item) => item.id === app)?.label}</strong></header>
         <div className="phone-scroll">

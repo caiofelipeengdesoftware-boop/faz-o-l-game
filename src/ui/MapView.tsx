@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '../state';
 import { currentObjective } from '../data/objectives';
-import { useMultiplayerStore } from '../multiplayer/Multiplayer';
+import { useMultiplayerStore } from '../multiplayer/store';
 import { BLOCK_CENTERS, MANSION_CENTER, POIS, SKIPPED_BLOCKS, STADIUM_CENTER, STREETS } from '../data/world';
 import { terrainHeight } from '../world/Terrain';
 import { POI_STYLE } from './MiniMap';
+import { BATTLE_ROYALE_LOOT } from '../systems/battleRoyale';
 
 const X0 = -260; const Z0 = -140; const W = 520; const H = 280;
 const PAL = { land: '#758568', city: '#586557', block: '#85897d', road: '#41494a', curb: '#a9a895', grass: '#738354', water: '#397c86', sand: '#c1ad7d', hillLow: [73, 104, 69], hillHigh: [154, 145, 108], contour: 'rgba(224,218,177,.2)' };
@@ -34,6 +35,11 @@ export function MapView() {
   const phase = useGameStore((state) => state.missionPhase); const chasePosition = useGameStore((state) => state.chasePosition);
   const waypoint = useGameStore((state) => state.waypoint); const trackedPlayerId = useGameStore((state) => state.trackedPlayerId);
   const players = useMultiplayerStore((state) => state.players);
+  const battleRoyale = useGameStore((state) => state.battleRoyaleMode);
+  const roundPhase = useGameStore((state) => state.battleRoyalePhase);
+  const zoneCenter = useGameStore((state) => state.battleRoyaleZoneCenter);
+  const zoneRadius = useGameStore((state) => state.battleRoyaleZoneRadius);
+  const openedCrates = useGameStore((state) => state.battleRoyaleOpenedCrates);
   const objective = useMemo(() => currentObjective({ quests, trackedQuestId: tracked, missionPhase: phase, chasePosition }), [quests, tracked, phase, chasePosition]);
   const [view, setView] = useState({ x: px, z: pz, zoom: 1.15 }); const [pad, setPad] = useState(false); const [hover, setHover] = useState<string | null>(null);
   const viewRef = useRef(view); viewRef.current = view; const drag = useRef<{ x: number; z: number; moved: boolean } | null>(null); const frame = useRef(0);
@@ -75,6 +81,12 @@ export function MapView() {
       g.fillStyle = '#120d24'; g.font = `700 ${r}px "DM Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(glyph, sx, sy + 1);
       if (label) { g.font = '600 11px "DM Sans", sans-serif'; g.lineWidth = 3; g.strokeStyle = '#120d24'; g.strokeText(label, sx, sy + r + 11); g.fillStyle = '#f4efe0'; g.fillText(label, sx, sy + r + 11); }
     };
+    if (battleRoyale && !['off', 'eliminated', 'victory'].includes(roundPhase)) {
+      const [cx, cy] = toScreen(zoneCenter[0], zoneCenter[1]);
+      g.save(); g.beginPath(); g.rect(0, 0, size.w, size.h); g.arc(cx, cy, zoneRadius * scale, 0, Math.PI * 2); g.fillStyle = 'rgba(27,93,129,.34)'; g.fill('evenodd');
+      g.beginPath(); g.arc(cx, cy, zoneRadius * scale, 0, Math.PI * 2); g.strokeStyle = '#a0f4f2'; g.lineWidth = 2.5; g.setLineDash([9, 6]); g.stroke(); g.restore();
+      for (const crate of BATTLE_ROYALE_LOOT) if (!openedCrates.includes(crate.id)) icon(crate.position[0], crate.position[2], '#f1c85f', '▣', view.zoom > 1.1 ? crate.label : undefined, 9);
+    }
     for (const poi of POIS) { const st = POI_STYLE[poi.kind]; icon(poi.x, poi.z, st.color, st.glyph, view.zoom > 1.1 || hover === poi.id ? poi.label : undefined, hover === poi.id ? 13 : 11); }
     if (objective) icon(objective[0], objective[1], '#f28c66', '!', 'Objetivo', 12);
     if (waypoint) { const [sx, sy] = toScreen(waypoint[0], waypoint[1]); g.fillStyle = '#7ad2b8'; g.strokeStyle = '#120d24'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - 9, sy - 20); g.lineTo(sx + 9, sy - 20); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(sx, sy - 24, 8, 0, Math.PI * 2); g.fill(); g.stroke(); }
@@ -82,7 +94,7 @@ export function MapView() {
     { const [sx, sy] = toScreen(vehicle[0], vehicle[1]); g.fillStyle = '#d7d5c9'; g.fillRect(sx - 4, sy - 6, 8, 12); }
     { const [sx, sy] = toScreen(px, pz); g.fillStyle = 'rgba(122,210,184,.28)'; g.beginPath(); g.arc(sx, sy, 16, 0, Math.PI * 2); g.fill(); g.fillStyle = '#7ad2b8'; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(sx, sy, 7, 0, Math.PI * 2); g.fill(); g.stroke(); }
     if (pad) { g.strokeStyle = '#ffe28a'; g.lineWidth = 2; g.beginPath(); g.moveTo(size.w / 2 - 14, size.h / 2); g.lineTo(size.w / 2 + 14, size.h / 2); g.moveTo(size.w / 2, size.h / 2 - 14); g.lineTo(size.w / 2, size.h / 2 + 14); g.stroke(); }
-  }, [size, scale, toScreen, view.zoom, hover, objective, waypoint, players, trackedPlayerId, vehicle, px, pz, pad]);
+  }, [size, scale, toScreen, view.zoom, hover, objective, waypoint, players, trackedPlayerId, vehicle, px, pz, pad, battleRoyale, roundPhase, zoneCenter, zoneRadius, openedCrates]);
   useEffect(() => { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(draw); return () => cancelAnimationFrame(frame.current); }, [draw]);
 
   const clampView = (v: { x: number; z: number; zoom: number }) => ({ zoom: Math.min(5, Math.max(0.7, v.zoom)), x: Math.min(250, Math.max(-250, v.x)), z: Math.min(130, Math.max(-130, v.z)) });
@@ -119,7 +131,11 @@ export function MapView() {
       </div>
       <div className="map-hint"><span>Clique: marcar destino</span><span>Botão direito/X: remover</span><span>Arrastar: mover</span><span>Roda/gatilhos: zoom</span></div>
     </div>
-    <aside className="map-side"><h3>Locais e amigos</h3>
+    <aside className="map-side"><h3>{battleRoyale ? 'Baús e locais' : 'Locais e amigos'}</h3>
+      {battleRoyale && <div className="map-list br-chest-list">{BATTLE_ROYALE_LOOT.map((crate) => {
+        const opened = openedCrates.includes(crate.id); const dist = Math.round(Math.hypot(crate.position[0] - px, crate.position[2] - pz));
+        return <div key={`chest-${crate.id}`} className={`map-row ${opened ? 'is-opened' : ''}`}><i style={{ background: opened ? '#657067' : '#f1c85f' }}>▣</i><div><b>{opened ? 'Baú aberto' : crate.label}</b><small>{opened ? 'Já coletado' : `${dist} m · equipamento`}</small></div>{!opened && <button onClick={() => focusOn(crate.position[0], crate.position[2])}>Ver</button>}</div>;
+      })}</div>}
       <div className="map-list">{rows.map((row) => { const st = POI_STYLE[row.kind]; const dist = Math.round(Math.hypot(row.x - px, row.z - pz));
         return <div key={row.id} className="map-row" onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover(null)}>
           <i style={{ background: st.color }}>{st.glyph}</i><div><b>{row.label}</b><small>{dist} m</small></div>

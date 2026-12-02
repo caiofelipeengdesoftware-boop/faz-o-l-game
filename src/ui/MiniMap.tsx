@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useGameStore } from '../state';
 import { currentObjective } from '../data/objectives';
-import { useMultiplayerStore } from '../multiplayer/Multiplayer';
+import { useMultiplayerStore } from '../multiplayer/store';
 import { BLOCK_CENTERS, MANSION_CENTER, POIS, SKIPPED_BLOCKS, STADIUM_CENTER, STREETS } from '../data/world';
+import { BATTLE_ROYALE_LOOT } from '../systems/battleRoyale';
 
 const SCALE = 0.62; const HALF = 46;
 export const POI_STYLE: Record<string, { color: string; glyph: string }> = {
@@ -36,6 +37,11 @@ export function MiniMap() {
   const chasePosition = useGameStore((state) => state.chasePosition);
   const waypoint = useGameStore((state) => state.waypoint);
   const trackedPlayerId = useGameStore((state) => state.trackedPlayerId);
+  const battleRoyale = useGameStore((state) => state.battleRoyaleMode);
+  const roundPhase = useGameStore((state) => state.battleRoyalePhase);
+  const zoneCenter = useGameStore((state) => state.battleRoyaleZoneCenter);
+  const zoneRadius = useGameStore((state) => state.battleRoyaleZoneRadius);
+  const openedCrates = useGameStore((state) => state.battleRoyaleOpenedCrates);
   const players = useMultiplayerStore((state) => state.players);
   const speaking = useMultiplayerStore((state) => state.speaking);
   const objective = useMemo(() => currentObjective({ quests, trackedQuestId: tracked, missionPhase: phase, chasePosition }), [quests, tracked, phase, chasePosition]);
@@ -44,12 +50,19 @@ export function MiniMap() {
     const p = edge(x, z);
     return <g key={key} transform={`translate(${p.x} ${p.y})`}>{p.off && <path transform={`rotate(${(p.angle * 180) / Math.PI})`} d="M5 0 L2 -2 L2 2Z" fill={color} />}<circle r={ring ? 3.6 : 3} fill={color} stroke="#10140f" strokeWidth=".7" /><text y="1.1" textAnchor="middle" fontSize="3" fontWeight="700" fill="#10140f">{glyph}</text></g>;
   };
-  return <section className="map-panel" aria-label="Minimapa">
-    <header><span>AURORA</span><b>{waypoint ? `${Math.round(Math.hypot(waypoint[0] - px, waypoint[1] - pz))} m` : 'N ↑'}</b></header>
+  const zoneActive = battleRoyale && !['off', 'eliminated', 'victory'].includes(roundPhase);
+  const outsideZone = `M -1000 -1000 H 1000 V 1000 H -1000 Z M ${zoneCenter[0] - zoneRadius} ${zoneCenter[1]} a ${zoneRadius} ${zoneRadius} 0 1 0 ${zoneRadius * 2} 0 a ${zoneRadius} ${zoneRadius} 0 1 0 ${-zoneRadius * 2} 0 Z`;
+  return <section className={`map-panel ${battleRoyale ? 'map-panel-br' : ''}`} aria-label="Minimapa">
+    <header><span>{battleRoyale ? 'AURORA · ZONA' : 'AURORA'}</span><b>{battleRoyale ? `${Math.round(zoneRadius)} m` : waypoint ? `${Math.round(Math.hypot(waypoint[0] - px, waypoint[1] - pz))} m` : 'N ↑'}</b></header>
     <svg viewBox="0 0 100 100" role="img" aria-label="Minimapa com ruas, jogador, amigos e objetivo">
       <defs><clipPath id="mini-clip"><rect width="100" height="100" /></clipPath></defs>
       <g clipPath="url(#mini-clip)">
         <g transform={`translate(50 50) scale(${SCALE}) translate(${-px} ${-pz})`}><WorldLayer /></g>
+        {zoneActive && <g transform={`translate(50 50) scale(${SCALE}) translate(${-px} ${-pz})`} pointerEvents="none">
+          <path d={outsideZone} fill="#317aa0" fillOpacity=".3" fillRule="evenodd" />
+          <circle cx={zoneCenter[0]} cy={zoneCenter[1]} r={zoneRadius} fill="none" stroke="#9af2f1" strokeWidth="1.35" strokeDasharray="3 2" />
+          {BATTLE_ROYALE_LOOT.filter((crate) => !openedCrates.includes(crate.id)).map((crate) => <g key={crate.id} transform={`translate(${crate.position[0]} ${crate.position[2]})`}><rect x="-2.1" y="-1.7" width="4.2" height="3.4" rx=".5" fill="#f1c85f" stroke="#14221c" strokeWidth=".6" /><path d="M-2 -0.2H2" stroke="#704f24" strokeWidth=".5" /></g>)}
+        </g>}
         {POIS.map((poi) => { const p = edge(poi.x, poi.z); if (p.off) return null; const style = POI_STYLE[poi.kind]; return <g key={poi.id} transform={`translate(${p.x} ${p.y})`}><circle r="2.6" fill={style.color} stroke="#10140f" strokeWidth=".6" /><text y="1" textAnchor="middle" fontSize="2.6" fontWeight="700" fill="#10140f">{style.glyph}</text></g>; })}
         {objective && marker('objective', objective[0], objective[1], '#f28c66', '!', true)}
         {waypoint && marker('waypoint', waypoint[0], waypoint[1], '#7ad2b8', '◆', true)}
@@ -58,6 +71,6 @@ export function MiniMap() {
         <g transform="translate(50 50)"><circle r="4.6" fill="#70c5ac" opacity=".28" /><circle r="2" fill={driving ? '#d7d5c9' : '#7ad2b8'} stroke="#eaf7e8" strokeWidth=".8" /></g>
       </g>
     </svg>
-    <footer><span><i className="legend-player" />Você</span><span><i className="legend-objective" />Objetivo</span><span className="map-key">Menu: mapa completo</span></footer>
+    <footer><span><i className="legend-player" />Você</span><span><i className="legend-objective" />{battleRoyale ? 'Baús' : 'Objetivo'}</span><span className="map-key">{battleRoyale ? '◆ círculo seguro' : 'Menu: mapa completo'}</span></footer>
   </section>;
 }

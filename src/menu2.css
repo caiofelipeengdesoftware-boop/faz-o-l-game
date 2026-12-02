@@ -33,6 +33,24 @@
 .cast-card p{margin:0;color:#aeada0;font:12px/1.5 'DM Sans',sans-serif}
 @media(max-width:900px){.title-layout{grid-template-columns:1fr}.case-card{display:none}.settings-panel{grid-template-columns:1fr}.settings-panel .advanced-settings{grid-column:1;grid-row:auto;padding:14px 0 0;border-left:0;border-top:1px solid #ffffff18}.cast-grid{grid-template-columns:1fr}}
 
+/* Tela inicial Aurora Royale */
+.title-menu .menu-emblem{border-color:#8ee4dc;color:#a4f3e7;box-shadow:0 0 28px #5bd8cf24;background:linear-gradient(145deg,#5bd8cf13,#111a18)}
+.title-menu>.eyebrow{color:#9ce7db}
+.title-menu .menu-subtitle{font:500 17px 'DM Sans',sans-serif;font-style:normal;color:#c9d9d2;letter-spacing:.025em}
+.title-feature{display:grid;gap:5px;width:min(440px,100%);margin:0 0 14px;padding:13px 15px;background:linear-gradient(100deg,#50c8ba22,#111a18b8);border:1px solid #7de5da3b;border-left:3px solid #8ee4dc}
+.title-feature span{font:700 8px 'DM Mono',monospace;letter-spacing:.17em;color:#8ee4dc}
+.title-feature b{font:600 15px 'DM Sans',sans-serif;color:#f1f5eb}
+.title-feature small{font:11px/1.45 'DM Sans',sans-serif;color:#bdc9c1}
+.menu-actions .title-battle-button{background:linear-gradient(110deg,#72d9cb,#b6e8c0);border-color:#9cf0e2;color:#10221e;box-shadow:0 8px 35px #45cdbd33}
+.menu-actions .title-battle-button span{color:#10221e}
+.menu-actions .title-battle-button:hover{background:linear-gradient(110deg,#9ae8dc,#c8f1d0)}
+.title-royale-card{border-color:#83dcd147;border-left-color:#8ee4dc;background:linear-gradient(160deg,#14201eeF,#0d1312f5)}
+.title-royale-card .eyebrow{color:#8ee4dc}
+.title-royale-card h3{font:700 32px 'DM Sans',sans-serif;letter-spacing:-.035em}
+.title-royale-card li b{color:#8ee4dc}
+.title-royale-card .case-tags span{border-color:#8ee4dc3d;color:#b7e5dc}
+@media(max-width:650px){.title-feature{padding:10px 12px;margin-bottom:10px}.title-feature small{font-size:10px}.title-menu .menu-subtitle{margin-bottom:15px}}
+
 /* HUD enxuto: só o essencial na tela */
 .wanted-status.is-calm{background:transparent}.wanted-status.is-calm span,.wanted-status.is-calm strong{display:none}
 .player-vitals{transition:opacity .4s}.player-vitals.is-full{opacity:.4}

@@ -9,7 +9,8 @@ export type WeaponSlice = {
   weapon: WeaponId; mags: Record4<number>; reserves: Record4<number>; skins: Record4<string>; ownedSkins: string[]; reloading: boolean; wheelOpen: boolean;
   playerAmmo: number;
   setWeapon: (id: WeaponId) => void; cycleWeapon: (direction: number) => void; setWheelOpen: (open: boolean) => void;
-  spendAmmo: () => boolean; reloadAmmo: () => void; refillAllAmmo: () => void; buyAmmo: (id: WeaponId) => boolean;
+  setBattleRoyaleLoadout: () => void;
+  spendAmmo: () => boolean; reloadAmmo: () => void; refillAllAmmo: () => void; addAmmo: (id: WeaponId, amount: number) => number; buyAmmo: (id: WeaponId) => boolean;
   equipSkin: (id: WeaponId, skin: string) => void; buySkin: (id: WeaponId, skin: string) => boolean;
   restoreWeapons: (data: Partial<Pick<WeaponSlice, 'weapon' | 'mags' | 'reserves' | 'skins' | 'ownedSkins'>>) => void; resetWeapons: () => void;
 };
@@ -20,6 +21,10 @@ export const createWeaponSlice: StateCreator<Deps, [], [], WeaponSlice> = (set, 
   weapon: 'pistol', mags: full('mag'), reserves: full('reserve'), skins: DEFAULT_SKINS, ownedSkins: ['pistol:vesper', 'revolver:brisa', 'rifle:aurora', 'fist:padrao'], reloading: false, wheelOpen: false, playerAmmo: WEAPONS.pistol.mag,
   setWheelOpen: (wheelOpen) => set({ wheelOpen }),
   setWeapon: (id) => { clearTimeout(reloadTimer); set((state) => ({ weapon: id, reloading: false, playerAmmo: state.mags[id] })); },
+  setBattleRoyaleLoadout: () => {
+    clearTimeout(reloadTimer);
+    set({ weapon: 'pistol', mags: { fist: 0, pistol: 15, revolver: 0, rifle: 0 }, reserves: { fist: 0, pistol: 30, revolver: 0, rifle: 0 }, playerAmmo: 15, reloading: false, wheelOpen: false });
+  },
   cycleWeapon: (direction) => { const order = WEAPON_ORDER; const index = order.indexOf(get().weapon); get().setWeapon(order[(index + direction + order.length) % order.length]); },
   spendAmmo: () => {
     const state = get(); const def = WEAPONS[state.weapon];
@@ -37,6 +42,14 @@ export const createWeaponSlice: StateCreator<Deps, [], [], WeaponSlice> = (set, 
     }, def.reloadTime * 1000);
   },
   refillAllAmmo: () => { clearTimeout(reloadTimer); set((state) => ({ mags: full('mag'), reserves: full('reserve'), reloading: false, playerAmmo: WEAPONS[state.weapon].mag })); },
+  addAmmo: (id, amount) => {
+    let added = 0;
+    set((state) => {
+      added = Math.max(0, Math.min(Math.round(amount), WEAPONS[id].reserve - state.reserves[id]));
+      return added ? { reserves: { ...state.reserves, [id]: state.reserves[id] + added } } : {};
+    });
+    return added;
+  },
   buyAmmo: (id) => {
     const def = WEAPONS[id]; const state = get(); if (def.kind === 'melee' || state.reserves[id] >= def.reserve) return false;
     if (!state.spendMoney(def.ammoPrice)) { state.showNotice(`Faltam R$ ${def.ammoPrice} para comprar munição.`); return false; }

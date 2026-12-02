@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../state';
-import { sendChat, useMultiplayerStore } from './Multiplayer';
+import { sendChat } from './session';
+import { useMultiplayerStore } from './store';
 
 export const QUICK_PHRASES = ['Me siga!', 'Preciso de ajuda aqui!', 'Cuidado, perigo!', 'Valeu!', 'Onde você está?', 'Vamos para a missão', 'Entendido', 'Boa jogada!'];
 const ROLE_COLOR = { police: '#8fb3d9', criminal: '#d9806b', civilian: '#d9d3b6' } as const;

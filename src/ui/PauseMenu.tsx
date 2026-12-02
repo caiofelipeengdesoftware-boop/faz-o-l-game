@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../state';
 import { QUESTS, type QuestId } from '../state/slices/questSlice';
-import { sendChat, useMultiplayerStore } from '../multiplayer/Multiplayer';
+import { sendChat } from '../multiplayer/session';
+import { useMultiplayerStore } from '../multiplayer/store';
 import { AdvancedSettings } from './MainMenu';
 import { ControlsSettings } from './ControlsSettings';
 import { MapView } from './MapView';
