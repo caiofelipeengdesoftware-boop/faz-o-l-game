@@ -13,11 +13,13 @@ export const POI_STYLE: Record<string, { color: string; glyph: string }> = {
 /** Desenha ruas, quadras e distritos em metros do mundo. Usado pelo minimapa (em SVG). */
 function WorldLayer() {
   return <g>
-    <rect x={-250} y={-130} width={500} height={260} fill="#1f2b22" />
-    <rect x={-84} y={-84} width={168} height={168} fill="#2c3230" />
-    {STREETS.map((s) => <g key={s}><rect x={s - 6} y={-84} width={12} height={168} fill="#6d6e66" /><rect x={-84} y={s - 6} width={168} height={12} fill="#6d6e66" /></g>)}
-    {[-1, 1].map((side) => <rect key={side} x={side > 0 ? 84 : -108} y={-6} width={24} height={12} fill="#6d6e66" />)}
-    {BLOCK_CENTERS.flatMap((x) => BLOCK_CENTERS.map((z) => SKIPPED_BLOCKS.some(([a, b]) => a === x && b === z) ? null : <rect key={`${x}-${z}`} x={x - 8.3} y={z - 8.3} width={16.6} height={16.6} rx={1.4} fill="#4a4f49" />))}
+    <rect x={-250} y={-130} width={500} height={260} fill="#74825e" />
+    <rect x={-260} y={93} width={520} height={47} fill="#397c86" />
+    <rect x={-222} y={84} width={444} height={9} fill="#c1ad7d" />
+    <rect x={-84} y={-84} width={168} height={168} fill="#586557" />
+    {STREETS.map((s) => <g key={s}><rect x={s - 7.5} y={-84} width={15} height={168} fill="#a9a895" /><rect x={-84} y={s - 7.5} width={168} height={15} fill="#a9a895" /><rect x={s - 5.2} y={-84} width={10.4} height={168} fill="#41494a" /><rect x={-84} y={s - 5.2} width={168} height={10.4} fill="#41494a" /></g>)}
+    {[-1, 1].map((side) => <rect key={side} x={side > 0 ? 84 : -112} y={-6} width={28} height={12} fill="#41494a" />)}
+    {BLOCK_CENTERS.flatMap((x) => BLOCK_CENTERS.map((z) => SKIPPED_BLOCKS.some(([a, b]) => a === x && b === z) ? null : <g key={`${x}-${z}`}><rect x={x - 8.3} y={z - 8.3} width={16.6} height={16.6} rx={1.4} fill="#535a52" /><rect x={x - 7.4} y={z - 7.4} width={14.8} height={14.8} rx={1.1} fill="#85897d" /></g>))}
     <rect x={-24} y={6.8} width={18} height={16} rx={1.4} fill="#4a5a76" /><rect x={36} y={-54} width={18} height={18} rx={1.4} fill="#6a5640" />
     <g transform={`translate(${STADIUM_CENTER[0]} ${STADIUM_CENTER[1]})`}><ellipse rx={52} ry={34} fill="#8a2e33" /><rect x={-30} y={-19} width={60} height={38} rx={3} fill="#3a7d35" /><rect x={-62} y={-14} width={4} height={28} fill="#6d6e66" /></g>
     <g transform={`translate(${MANSION_CENTER[0]} ${MANSION_CENTER[1]})`}><rect x={-20} y={-32} width={62} height={64} rx={3} fill="#34502f" /><rect x={-16} y={-20} width={14} height={40} fill="#c9b99a" /><rect x={-4} y={-22} width={22} height={9} fill="#c9b99a" /><rect x={-4} y={13} width={22} height={9} fill="#c9b99a" /><circle cx={13} cy={0} r={4} fill="#5aa9c4" /></g>

@@ -23,7 +23,7 @@ function TrafficCar({ index }: { index: number }) {
   useEffect(() => () => { trafficCars.delete(index); }, [index]);
   useFrame((state, delta) => {
     if (!ref.current) return;
-    let travel = (state.clock.elapsedTime * (4.4 + index % 3) + index * total / 5) % total;
+    let travel = (state.clock.elapsedTime * (4.4 + index % 3) + index * total / 7) % total;
     let segment = 0;
     while (travel > lengths[segment] && segment < lengths.length - 1) { travel -= lengths[segment]; segment++; }
     const start = route[segment]; const end = route[(segment + 1) % route.length];
@@ -32,7 +32,7 @@ function TrafficCar({ index }: { index: number }) {
     ref.current.position.set(start[0] + dx * progress, 0.55, start[1] + dz * progress);
     ref.current.rotation.y = Math.atan2(dx, dz);
     const px = ref.current.position.x; const pz = ref.current.position.z; const last = previous.current; const dt = Math.max(delta, 0.001);
-    trafficCars.set(index, { x: px, z: pz, vx: last ? (px - last[0]) / dt : 0, vz: last ? (pz - last[1]) / dt : 0, moto: index % 4 === 3 }); previous.current = [px, pz];
+    trafficCars.set(index, { x: px, z: pz, vx: last ? (px - last[0]) / dt : 0, vz: last ? (pz - last[1]) / dt : 0, moto: false }); previous.current = [px, pz];
   });
   return <group ref={ref}>
     <mesh castShadow position-y={0.1}><boxGeometry args={[1.7, 0.52, 3.7]} /><meshStandardMaterial color={COLORS[index % COLORS.length]} metalness={0.24} roughness={0.5} /></mesh>
@@ -45,19 +45,25 @@ function TrafficCar({ index }: { index: number }) {
 function TrafficMotorcycle({ index }: { index: number }) {
   const ref = useRef<Group>(null);
   const wheelFront = useRef<Group>(null); const wheelRear = useRef<Group>(null);
-  useFrame((state) => {
+  const previous = useRef<[number, number] | null>(null);
+  useEffect(() => () => { trafficCars.delete(100 + index); }, [index]);
+  useFrame((state, delta) => {
     if (!ref.current) return;
     const direction = index % 2 ? -1 : 1;
     const z = ((state.clock.elapsedTime * 8 * direction + index * 67 + 90) % 180 + 180) % 180 - 90;
     ref.current.position.set(index % 2 ? 33 : -33, 0, z);
     ref.current.rotation.y = direction > 0 ? 0 : Math.PI;
-    if (wheelFront.current) wheelFront.current.rotation.x = state.clock.elapsedTime * 8 * direction;
-    if (wheelRear.current) wheelRear.current.rotation.x = state.clock.elapsedTime * 8 * direction;
+    ref.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.7 + index) * 0.025;
+    if (wheelFront.current) wheelFront.current.rotation.y = state.clock.elapsedTime * 8 * direction;
+    if (wheelRear.current) wheelRear.current.rotation.y = state.clock.elapsedTime * 8 * direction;
+    const px = ref.current.position.x; const pz = ref.current.position.z; const last = previous.current; const dt = Math.max(delta, 0.001);
+    trafficCars.set(100 + index, { x: px, z: pz, vx: 0, vz: last ? (pz - last[1]) / dt : direction * 8, moto: true });
+    previous.current = [px, pz];
   });
   const paint = index % 2 ? '#c34d3b' : '#477c88';
   return <group ref={ref}>
-    <group ref={wheelFront} position={[0, 0.35, 0.86]} rotation-x={Math.PI / 2}><mesh><cylinderGeometry args={[0.34, 0.34, 0.14, 14]} /><meshStandardMaterial color="#181a1b" roughness={0.95} /></mesh><mesh><cylinderGeometry args={[0.16, 0.16, 0.17, 10]} /><meshStandardMaterial color="#92918b" metalness={0.7} /></mesh></group>
-    <group ref={wheelRear} position={[0, 0.35, -0.77]} rotation-x={Math.PI / 2}><mesh><cylinderGeometry args={[0.34, 0.34, 0.14, 14]} /><meshStandardMaterial color="#181a1b" roughness={0.95} /></mesh><mesh><cylinderGeometry args={[0.16, 0.16, 0.17, 10]} /><meshStandardMaterial color="#92918b" metalness={0.7} /></mesh></group>
+    <group position={[0, 0.35, 0.86]} rotation-z={Math.PI / 2}><group ref={wheelFront}><mesh><cylinderGeometry args={[0.34, 0.34, 0.14, 14]} /><meshStandardMaterial color="#181a1b" roughness={0.95} /></mesh><mesh><cylinderGeometry args={[0.16, 0.16, 0.17, 10]} /><meshStandardMaterial color="#92918b" metalness={0.7} /></mesh></group></group>
+    <group position={[0, 0.35, -0.77]} rotation-z={Math.PI / 2}><group ref={wheelRear}><mesh><cylinderGeometry args={[0.34, 0.34, 0.14, 14]} /><meshStandardMaterial color="#181a1b" roughness={0.95} /></mesh><mesh><cylinderGeometry args={[0.16, 0.16, 0.17, 10]} /><meshStandardMaterial color="#92918b" metalness={0.7} /></mesh></group></group>
     <mesh castShadow={false} position={[0, 0.67, 0]} rotation-x={-0.12}><boxGeometry args={[0.38, 0.31, 0.78]} /><meshStandardMaterial color={paint} metalness={0.42} roughness={0.42} /></mesh>
     <mesh position={[0, 0.82, -0.23]}><boxGeometry args={[0.42, 0.11, 0.52]} /><meshStandardMaterial color="#262322" roughness={0.76} /></mesh>
     <mesh position={[0, 0.82, 0.68]} rotation-x={0.2}><boxGeometry args={[0.16, 0.12, 0.52]} /><meshStandardMaterial color="#3b4242" metalness={0.5} /></mesh>
@@ -74,4 +80,4 @@ function TrafficMotorcycle({ index }: { index: number }) {
   </group>;
 }
 
-export function Traffic() { return <group>{Array.from({ length: 5 }, (_, index) => <TrafficCar key={`car-${index}`} index={index} />)}{[0, 1].map((index) => <TrafficMotorcycle key={`moto-${index}`} index={index} />)}</group>; }
+export function Traffic() { return <group>{Array.from({ length: 7 }, (_, index) => <TrafficCar key={`car-${index}`} index={index} />)}{[0, 1, 2, 3].map((index) => <TrafficMotorcycle key={`moto-${index}`} index={index} />)}</group>; }

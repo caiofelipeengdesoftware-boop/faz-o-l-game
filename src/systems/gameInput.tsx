@@ -125,8 +125,9 @@ export function InputManager({ enabled }: { enabled: boolean }) {
 
     gameInput.moveX = MathUtils.clamp(Number(pressed.has('d')) - Number(pressed.has('a')) + rawAxis(axes[0]) + touchInput.moveX, -1, 1);
     gameInput.moveY = MathUtils.clamp(Number(pressed.has('w')) - Number(pressed.has('s')) - rawAxis(axes[1]) + touchInput.moveY, -1, 1);
-    const touchLookX = delta > 0 ? touchInput.lookDx / delta * 0.002 * config.mouseSensitivity : 0;
-    const touchLookY = delta > 0 ? touchInput.lookDy / delta * 0.002 * config.mouseSensitivity : 0;
+    const touchFrame = Math.min(delta, 0.05);
+    const touchLookX = touchFrame > 0 ? touchInput.lookDx / touchFrame * 0.004 * config.mouseSensitivity : 0;
+    const touchLookY = touchFrame > 0 ? touchInput.lookDy / touchFrame * 0.004 * config.mouseSensitivity : 0;
     gameInput.lookX = smooth.current.x + touchLookX;
     gameInput.lookY = smooth.current.y + touchLookY;
     touchInput.lookDx = 0; touchInput.lookDy = 0;

@@ -13,7 +13,7 @@
 /* mapa */
 .map-view{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px}
 .map-stage{position:relative;min-height:340px;border:1px solid #ffffff44;background:#241044;overflow:hidden}
-.map-canvas-wrap{position:absolute;inset:0;outline:none}.map-canvas-wrap canvas{display:block;cursor:crosshair}
+.map-canvas-wrap{position:absolute;inset:0;outline:none}.map-canvas-wrap canvas{display:block;cursor:crosshair;touch-action:none}
 .map-tools{position:absolute;right:12px;top:12px;display:grid;gap:6px}.map-tools button{width:36px;height:36px;border:1px solid #ffffff66;background:#150a2ccc;color:#fff;font-size:18px}
 .map-hint{position:absolute;left:12px;bottom:10px;display:flex;gap:14px;flex-wrap:wrap;padding:5px 10px;background:#150a2ccc;font:10px 'DM Mono',monospace;color:#d8c8f4}
 .map-side{display:flex;flex-direction:column;min-height:0;padding:14px;background:#00000066;border:1px solid #ffffff22}.map-side h3,.pause-online h3,.pause-help h3{margin:0 0 10px;font:700 12px 'DM Sans',sans-serif;letter-spacing:.16em;color:#ffb3e0}

@@ -104,8 +104,8 @@ export function FactionEnemy({ index }: { index: number }) {
   useEffect(() => {
     if (phase !== 'shootout' || !alive || !root.current) return;
     const id = `faction-${index}`;
-    registerCombatTarget(id, root.current, () => {
-      hp.current -= 1;
+    registerCombatTarget(id, root.current, (damage) => {
+      hp.current -= damage;
       if (hp.current <= 0) { setAlive(false); useGameStore.getState().defeatEnemy(); }
     });
     return () => unregisterCombatTarget(id);

@@ -21,8 +21,8 @@ function Thug({ index, spawn }: { index: number; spawn: [number, number] }) {
   const hp = useRef(3); const attack = useRef(1.2 + index * 0.5); const tracerTime = useRef(0); const direction = useRef(new Vector3()); const motion = useRef(newMotion()); const quaternion = useRef(new Quaternion());
   useEffect(() => {
     if (!alive || !root.current) return; const id = `thug-${index}`;
-    registerCombatTarget(id, root.current, () => {
-      hp.current -= 1; playImpact();
+    registerCombatTarget(id, root.current, (damage) => {
+      hp.current -= damage; playImpact();
       if (hp.current <= 0) { setAlive(false); ambush.remaining = Math.max(0, ambush.remaining - 1); const store = useGameStore.getState(); store.addStat('enemiesDown'); store.addMoney(60); if (ambush.remaining === 0) { ambush.done = true; store.showNotice('Emboscada superada. Leve o envelope ao Sargento Duarte.'); } }
     });
     return () => unregisterCombatTarget(id);

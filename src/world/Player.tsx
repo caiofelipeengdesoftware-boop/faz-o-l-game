@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import { MathUtils, type Group, type Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { gameInput } from '../systems/gameInput';
-import { hitCombatTarget, hitNearestCombatTarget } from '../systems/combatTargets';
+import { hitCombatTarget, hitNearestCombatTarget, isCombatTargetObject } from '../systems/combatTargets';
 import { playFootstep } from '../systems/audio';
 import { playCasing, playEmptyClick, playImpactKind, playStep, playWeaponReload, playWeaponShot } from '../systems/sound';
 import { emitShot } from '../systems/fx';
@@ -28,7 +28,7 @@ export function Player() {
   const raycaster = useThree((state) => state.raycaster);
   const cameraRay = useRef(new Raycaster());
   const yaw = useRef(0); const pitch = useRef(0.16);
-  const fireCooldown = useRef(0); const muzzleTimer = useRef(0); const impactTimer = useRef(0); const recoil = useRef(0); const mapClock = useRef(0); const footstepClock = useRef(0); const gait = useRef(0);
+  const fireCooldown = useRef(0); const crimeEscalationCooldown = useRef(0); const muzzleTimer = useRef(0); const impactTimer = useRef(0); const recoil = useRef(0); const mapClock = useRef(0); const footstepClock = useRef(0); const gait = useRef(0);
   const cameraTarget = useRef(new Vector3()); const desiredCamera = useRef(new Vector3());
   const forward = useRef(new Vector3()); const right = useRef(new Vector3()); const movement = useRef(new Vector3());
   const lastSafePosition = useRef<[number, number]>([0, -8]);
@@ -156,6 +156,7 @@ export function Player() {
     mapClock.current += dt;
     if (mapClock.current > 0.12) { store.setPlayerPosition(position.x, position.z); store.setPlayerYaw(yaw.current); mapClock.current = 0; }
     fireCooldown.current = Math.max(0, fireCooldown.current - dt);
+    crimeEscalationCooldown.current = Math.max(0, crimeEscalationCooldown.current - dt);
     const def = WEAPONS[store.weapon]; heat.current = Math.max(0, heat.current - dt * 1.8);
     if (store.reloading && !wasReloading.current) playWeaponReload(def.kind === 'melee' ? 'pistol' : def.kind);
     wasReloading.current = store.reloading;
@@ -165,16 +166,19 @@ export function Player() {
         if (pressed) { playEmptyClick(); if (store.reserves[store.weapon] > 0) store.reloadAmmo(); else store.showNotice('Sem munição. Compre mais no menu de pausa, na aba Armas.'); }
         fireCooldown.current = 0.25;
       } else {
-        store.raiseAlert(1);
+        if (store.alertLevel === 0) { store.raiseAlert(1); crimeEscalationCooldown.current = 7; }
+        else if (crimeEscalationCooldown.current === 0) { store.escalateAlert(1); crimeEscalationCooldown.current = 7; }
         const spread = (def.spread + heat.current * 0.022 + (moving ? 0.009 : 0)) * (gameInput.aim ? 0.45 : 1);
         raycaster.far = def.range; raycaster.setFromCamera(new Vector2((Math.random() - 0.5) * spread * 2, (Math.random() - 0.5) * spread * 2), camera);
         const ray = raycaster.ray.clone(); let hitTarget = false;
-        for (let i = 0; i < def.damage; i++) hitTarget = hitCombatTarget(raycaster) || hitTarget;
         const surfaceHit = raycaster.intersectObjects(scene.children, true).find((hit) => {
           if (hit.distance < 0.45) return false;
+          if (isCombatTargetObject(hit.object)) return false;
           for (let node = hit.object; node; node = node.parent!) if (node === modelRef.current || node === firstPersonWeapon.current || node === impactFlash.current || node.type === 'Points' || node.userData.fx) return false;
           return true;
         });
+        const unobstructedDistance = (surfaceHit?.distance ?? def.range) + 0.06;
+        hitTarget = hitCombatTarget(raycaster, unobstructedDistance, def.damage);
         const end = surfaceHit ? surfaceHit.point.clone() : ray.origin.clone().addScaledVector(ray.direction, Math.min(def.range, 80));
         const right = new Vector3().crossVectors(ray.direction, new Vector3(0, 1, 0)).normalize();
         const from = camera.position.clone().addScaledVector(ray.direction, 0.9).addScaledVector(right, 0.28).add(new Vector3(0, -0.2, 0));

@@ -26,8 +26,8 @@ export function ChaseTarget() {
   useEffect(() => () => { setHint('chase', null); useGameStore.getState().setChasePosition(null); }, []);
   useEffect(() => {
     if (!active || progress !== 1 || !root.current) return;
-    registerCombatTarget('tavinho', root.current, () => {
-      hits.current += 1; playImpact();
+    registerCombatTarget('tavinho', root.current, (damage) => {
+      hits.current += damage; playImpact();
       if (hits.current >= 3) catchSuspect();
     });
     return () => unregisterCombatTarget('tavinho');

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import { consumeInteraction, gameInput } from '../systems/gameInput';
@@ -6,6 +6,7 @@ import { setHint } from '../systems/hints';
 import { useGameStore } from '../state';
 import { newMotion, Person, type Hair, type Outfit, type PersonLook } from './Person';
 import { CityCharacter, type CityCharacterVariant } from './CityCharacter';
+import { onShot } from '../systems/fx';
 
 const SKINS = ['#f0c8a8', '#d9a074', '#b97a55', '#8d5a3b', '#6b4430', '#e3b48d'];
 const HAIRS = ['#2b211c', '#15110f', '#5b3a24', '#8a6a3a', '#a3a3a3', '#3a2a22'];
@@ -24,8 +25,11 @@ const WALKERS = [
   { axis: 'z', street: 60, side: -1, start: -5 }, { axis: 'z', street: -60, side: 1, start: 28 },
   { axis: 'x', street: 0, side: 1, start: -25 }, { axis: 'x', street: 0, side: -1, start: 40 }, { axis: 'x', street: 30, side: -1, start: 8 },
   { axis: 'x', street: -30, side: 1, start: -42 }, { axis: 'x', street: 60, side: 1, start: -18 }, { axis: 'x', street: -60, side: -1, start: 20 },
+  { axis: 'z', street: -60, side: -1, start: -18 }, { axis: 'z', street: 60, side: 1, start: -34 }, { axis: 'z', street: 30, side: 1, start: -48 },
+  { axis: 'z', street: -30, side: -1, start: 46 }, { axis: 'x', street: -60, side: 1, start: 18 }, { axis: 'x', street: 60, side: -1, start: -18 },
+  { axis: 'x', street: 30, side: -1, start: 43 }, { axis: 'x', street: -30, side: 1, start: -46 }, { axis: 'x', street: 0, side: 1, start: 12 }, { axis: 'x', street: 0, side: -1, start: -12 },
 ] as const;
-const NAMES = ['Paulo', 'Dona Célia', 'Ravi', 'Lúcia', 'Davi', 'Nina', 'João', 'Marta', 'Beto', 'Elisa', 'Caio', 'Sônia', 'Rui', 'Dani'];
+const NAMES = ['Paulo', 'Dona Célia', 'Ravi', 'Lúcia', 'Davi', 'Nina', 'João', 'Marta', 'Beto', 'Elisa', 'Caio', 'Sônia', 'Rui', 'Dani', 'Bia', 'Luiz', 'Tiago', 'Rosa', 'Mauro', 'Jéssica', 'Pedro', 'Yara', 'Ivo', 'Cris'];
 const LINES = [
   'Meu irmão trabalha no depósito. Esta semana, mandaram todo mundo ir embora mais cedo.',
   'Ouvi sirenes perto dos galpões ontem à noite. Depois disso, ninguém quis falar.',
@@ -41,6 +45,16 @@ const LINES = [
   'Antigamente a gente confiava na polícia. Hoje a gente só espera.',
   'Se a água faltar de novo, vou direto ao jornal.',
   'Cuidado ao atravessar, tem moto passando rápido por aqui.',
+  'A feira fica mais movimentada depois das cinco. É quando aparecem as melhores histórias.',
+  'O mecânico da esquina ouve o motor de qualquer carro antes de ele virar a rua.',
+  'Tem um píer perto da água. No fim da tarde, a cidade fica até bonita.',
+  'Um sujeito tentou levar minha mochila. Corri para a avenida e ele desistiu.',
+  'A chuva deixa aquela ladeira escorregadia. Vá devagar de carro.',
+  'As motos cortam caminho por dentro dos bairros. Olhe para os dois lados.',
+  'O posto fecha cedo, mas o vigia fica de olho na rua a noite toda.',
+  'Dizem que a polícia reforçou a ronda depois do último assalto.',
+  'Quando os tiros começam, todo mundo procura a porta mais próxima.',
+  'Esse bairro precisa de luz nas ruas e menos promessa de obra.',
 ];
 
 function makeLook(index: number): PersonLook {
@@ -57,16 +71,37 @@ function Pedestrian({ index }: { index: number }) {
   const root = useRef<Group>(null); const motion = useRef(newMotion());
   const look = useMemo(() => makeLook(index), [index]);
   const along = useRef<number>(config.start); const direction = useRef(index % 2 ? 1 : -1);
+  const panic = useRef(0);
   const offset = config.side * 5.2; const speed = 1.15 + (index % 4) * 0.12;
+  useEffect(() => onShot((shot) => {
+    const group = root.current; if (!group) return;
+    const dx = shot.from.x - group.position.x; const dz = shot.from.z - group.position.z;
+    if (dx * dx + dz * dz < 28 * 28) panic.current = Math.max(panic.current, 5);
+  }), []);
   useFrame((_, delta) => {
     const group = root.current; if (!group || !gameInput.enabled) return;
     const dt = Math.min(delta, 0.05);
+    const [px, pz] = useGameStore.getState().playerPosition;
+    const alert = useGameStore.getState().alertLevel;
     along.current += direction.current * speed * dt;
     if (Math.abs(along.current) > 54) { direction.current *= -1; along.current = Math.sign(along.current) * 54; }
-    const [px, pz] = useGameStore.getState().playerPosition;
-    const x = config.axis === 'z' ? config.street + offset : along.current;
-    const z = config.axis === 'z' ? along.current : config.street + offset;
+    let x = config.axis === 'z' ? config.street + offset : along.current;
+    let z = config.axis === 'z' ? along.current : config.street + offset;
     const near = Math.hypot(px - x, pz - z) < 2.6;
+    panic.current = Math.max(0, panic.current - dt);
+    if (alert > 0 && Math.hypot(px - x, pz - z) < 20) panic.current = Math.max(panic.current, 1.25);
+    if (panic.current > 0) {
+      const axisDistance = config.axis === 'z' ? z - pz : x - px;
+      direction.current = Math.sign(axisDistance) || direction.current;
+      along.current = Math.max(-54, Math.min(54, along.current + direction.current * 2.8 * dt));
+      x = config.axis === 'z' ? config.street + offset : along.current;
+      z = config.axis === 'z' ? along.current : config.street + offset;
+      group.position.set(x, 0, z);
+      group.rotation.y = Math.atan2(x - px, z - pz);
+      motion.current.speed = 2.25;
+      setHint(`ped-${index}`, null);
+      return;
+    }
     // Pára e olha para o jogador quando ele chega perto, em vez de andar para dentro dele.
     motion.current.speed = near ? 0 : 1;
     if (!near) {

@@ -10,8 +10,21 @@ export function MobileControls() {
   const lastLook = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    setTouchDevice(navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches);
-    return () => resetTouchInput();
+    const isTouch = () => navigator.maxTouchPoints > 0 || 'ontouchstart' in window || window.matchMedia('(pointer: coarse)').matches;
+    const update = () => {
+      const enabled = isTouch();
+      setTouchDevice(enabled);
+      document.body.classList.toggle('has-touch-controls', enabled);
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      document.body.classList.remove('has-touch-controls');
+      resetTouchInput();
+    };
   }, []);
 
   const moveStick = (event: ReactPointerEvent<HTMLDivElement>) => {

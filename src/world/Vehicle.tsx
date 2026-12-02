@@ -2,10 +2,10 @@ import { useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, type RapierRigidBody } from '@react-three/rapier';
 import { ExtrudeGeometry, MathUtils, Quaternion, Shape, Vector2, Vector3 } from 'three';
-import { gameInput } from '../systems/gameInput';
+import { consumeInteraction, gameInput } from '../systems/gameInput';
 import { playHorn, playImpact, updateEngineSound } from '../systems/audio';
 import { playWeaponShot } from '../systems/sound';
-import { hitCombatTarget } from '../systems/combatTargets';
+import { hitCombatTarget, isCombatTargetObject } from '../systems/combatTargets';
 import { useGameStore } from '../state';
 
 const sedanShape = new Shape();
@@ -82,6 +82,7 @@ export function Vehicle() {
   const cameraPitch = useRef(0.22);
   const forward = useRef(new Vector3());
   const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
   const raycaster = useThree((state) => state.raycaster);
   const isDriving = useGameStore((state) => state.isDriving);
   const cameraMode = useGameStore((state) => state.cameraMode);
@@ -111,16 +112,13 @@ export function Vehicle() {
       }
       clock.current = 0;
     }
-    if (gameInput.vehiclePressed) {
+    if (gameInput.vehiclePressed && (store.isDriving || Math.hypot(position.x - store.playerPosition[0], position.z - store.playerPosition[1]) < 4.5) && consumeInteraction()) {
       if (store.isDriving) {
         quaternion.current.set(rigidBody.rotation().x, rigidBody.rotation().y, rigidBody.rotation().z, rigidBody.rotation().w);
         const exit = new Vector3(1.8, 0, 0).applyQuaternion(quaternion.current).add(new Vector3(position.x, 0.92, position.z));
         store.setPlayerPosition(exit.x, exit.z);
         store.setDriving(false);
-      } else {
-        const distance = Math.hypot(position.x - store.playerPosition[0], position.z - store.playerPosition[1]);
-        if (distance < 4.5) store.setDriving(true);
-      }
+      } else store.setDriving(true);
     }
 
     if (!isDriving) {
@@ -162,8 +160,10 @@ export function Vehicle() {
       camera.lookAt(cameraTarget.current);
     }
     if (gameInput.fire && fireCooldown.current === 0 && store.missionPhase === 'shootout' && store.spendAmmo()) {
+      raycaster.far = 100;
       raycaster.setFromCamera(new Vector2(0, 0), camera);
-      if (hitCombatTarget(raycaster)) playImpact();
+      const obstruction = raycaster.intersectObjects(scene.children, true).find((hit) => hit.distance > 0.35 && !isCombatTargetObject(hit.object));
+      if (hitCombatTarget(raycaster, (obstruction?.distance ?? 100) + 0.06)) playImpact();
       playWeaponShot('pistol', 0.8); fireCooldown.current = 0.24;
     }
   });

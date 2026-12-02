@@ -45,15 +45,15 @@ export function Phone() {
     { id: 'contacts', icon: '☺', label: 'Contatos' }, { id: 'evidence', icon: '▣', label: 'Provas', badge: evidence.length },
   ];
   return <div className="phone-overlay" data-pad-scope role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-    <section className="phone" role="dialog" aria-label="Celular">
+    <section className="phone" data-pad-scope role="dialog" aria-label="Celular">
       <div className="phone-notch" />
       <header className="phone-status"><b>{clock}</b><span>{weather === 'rain' ? '🌧 18°' : timeOfDay === 'night' ? '☾ 21°' : '☀ 27°'}</span></header>
       {app === 'home' ? <div className="phone-home">
         <div className="phone-greeting"><small>REPUTAÇÃO</small><strong>{reputation}</strong><div className="phone-bar"><i style={{ width: `${reputation}%` }} /></div></div>
-        <div className="phone-apps">{apps.map((item) => <button key={item.id} onClick={() => setApp(item.id)}><span className="phone-icon">{item.icon}{item.badge ? <em>{item.badge}</em> : null}</span>{item.label}</button>)}</div>
+        <div className="phone-apps">{apps.map((item) => <button key={item.id} data-pad-default={item.id === 'quests' ? '' : undefined} onClick={() => setApp(item.id)}><span className="phone-icon">{item.icon}{item.badge ? <em>{item.badge}</em> : null}</span>{item.label}</button>)}</div>
         <button className="phone-map" onClick={() => { close(); useGameStore.getState().toggleMap(); }}>▦ Abrir mapa da cidade</button>
       </div> : <div className="phone-app">
-        <header><button onClick={() => setApp('home')} aria-label="Voltar">‹</button><strong>{apps.find((item) => item.id === app)?.label}</strong></header>
+        <header><button data-pad-default onClick={() => setApp('home')} aria-label="Voltar">‹</button><strong>{apps.find((item) => item.id === app)?.label}</strong></header>
         <div className="phone-scroll">
           {app === 'quests' && QUESTS.map((quest) => {
             const state = status(quest.id); const locked = quest.requires && status(quest.requires) !== 'complete';

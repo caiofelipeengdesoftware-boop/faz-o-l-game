@@ -7,7 +7,7 @@ import { terrainHeight } from '../world/Terrain';
 import { POI_STYLE } from './MiniMap';
 
 const X0 = -260; const Z0 = -140; const W = 520; const H = 280;
-const PAL = { land: '#33265a', city: '#4a3b7c', block: '#5e4d97', road: '#a899e0', grass: '#2f5c63', hillLow: [66, 52, 112], hillHigh: [150, 138, 196], contour: 'rgba(210,200,255,.18)' };
+const PAL = { land: '#758568', city: '#586557', block: '#85897d', road: '#41494a', curb: '#a9a895', grass: '#738354', water: '#397c86', sand: '#c1ad7d', hillLow: [73, 104, 69], hillHigh: [154, 145, 108], contour: 'rgba(224,218,177,.2)' };
 
 /** Relevo sombreado (hillshade) calculado a partir da mesma função de altura do terreno 3D. */
 let reliefCache: HTMLCanvasElement | null = null;
@@ -20,7 +20,7 @@ function relief() {
     const shade = Math.min(1.35, Math.max(0.55, 0.95 + (-gx * 0.9 - gz * 0.7) * 0.07));
     const t = Math.min(1, Math.max(0, (h + 0.12) / 70)); const flat = h < 0.05;
     let r: number; let gg: number; let b: number;
-    if (flat) { [r, gg, b] = [51, 38, 90]; } else { r = PAL.hillLow[0] + (PAL.hillHigh[0] - PAL.hillLow[0]) * t; gg = PAL.hillLow[1] + (PAL.hillHigh[1] - PAL.hillLow[1]) * t; b = PAL.hillLow[2] + (PAL.hillHigh[2] - PAL.hillLow[2]) * t; r *= shade; gg *= shade; b *= shade; if (h % 9 < 0.55) { r += 28; gg += 26; b += 40; } }
+    if (flat) { [r, gg, b] = [99, 119, 78]; } else { r = PAL.hillLow[0] + (PAL.hillHigh[0] - PAL.hillLow[0]) * t; gg = PAL.hillLow[1] + (PAL.hillHigh[1] - PAL.hillLow[1]) * t; b = PAL.hillLow[2] + (PAL.hillHigh[2] - PAL.hillLow[2]) * t; r *= shade; gg *= shade; b *= shade; if (h % 9 < 0.55) { r += 24; gg += 20; b += 10; } }
     const k = (j * W + i) * 4; img.data[k] = r; img.data[k + 1] = gg; img.data[k + 2] = b; img.data[k + 3] = 255;
   }
   g.putImageData(img, 0, 0); reliefCache = canvas; return canvas;
@@ -53,9 +53,19 @@ export function MapView() {
     const rect = (x: number, z: number, w: number, d: number, color: string, radius = 0) => { const [sx, sy] = toScreen(x, z); g.fillStyle = color; if (radius && g.roundRect) { g.beginPath(); g.roundRect(sx, sy, w * scale, d * scale, radius * scale); g.fill(); } else g.fillRect(sx, sy, w * scale, d * scale); };
     rect(-84, -84, 168, 168, PAL.city);
     rect(84, -90, 150, 180, PAL.grass); rect(-234, -90, 150, 180, PAL.grass); rect(-84, -90, 0, 0, PAL.grass);
-    for (const s of STREETS) { rect(s - 6, -84, 12, 168, PAL.road); rect(-84, s - 6, 168, 12, PAL.road); }
+    // Water, beach and a coastal road align with the playable shoreline north of Aurora.
+    rect(-260, 93, 520, 47, PAL.water); rect(-222, 84, 444, 9, PAL.sand);
+    // Curb edges make the compact city grid read like connected streets instead of blocks on a flat tile.
+    for (const s of STREETS) { rect(s - 7.5, -84, 15, 168, PAL.curb); rect(-84, s - 7.5, 168, 15, PAL.curb); }
+    for (const s of STREETS) { rect(s - 5.2, -84, 10.4, 168, PAL.road); rect(-84, s - 5.2, 168, 10.4, PAL.road); }
     rect(84, -6, 28, 12, PAL.road); rect(-112, -6, 28, 12, PAL.road);
-    for (const x of BLOCK_CENTERS) for (const z of BLOCK_CENTERS) if (!SKIPPED_BLOCKS.some(([a, b]) => a === x && b === z)) rect(x - 8.3, z - 8.3, 16.6, 16.6, PAL.block, 1.4);
+    // Broken center lines add scale and orientation while staying visible at low zoom.
+    g.save(); g.strokeStyle = 'rgba(226,203,139,.68)'; g.lineWidth = Math.max(1, scale * 0.45); g.setLineDash([Math.max(3, scale * 1.3), Math.max(4, scale * 1.8)]);
+    for (const s of STREETS) { const [x1, y1] = toScreen(s, -84); const [x2, y2] = toScreen(s, 84); const [x3, y3] = toScreen(-84, s); const [x4, y4] = toScreen(84, s); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.moveTo(x3, y3); g.lineTo(x4, y4); g.stroke(); }
+    g.restore();
+    // Soft green pockets break up the concrete grid around the residential blocks.
+    for (const [x, z] of [[-75, -75], [75, -75], [-75, 75], [75, 75]] as const) { rect(x, z, 10, 10, '#617b4e', 2); for (const [tx, tz] of [[2, 2], [7, 3], [4, 8]] as const) { const [sx, sy] = toScreen(x + tx, z + tz); g.fillStyle = '#38583d'; g.beginPath(); g.arc(sx, sy, Math.max(1.5, scale * 0.75), 0, Math.PI * 2); g.fill(); } }
+    for (const x of BLOCK_CENTERS) for (const z of BLOCK_CENTERS) if (!SKIPPED_BLOCKS.some(([a, b]) => a === x && b === z)) { rect(x - 8.3, z - 8.3, 16.6, 16.6, '#535a52', 1.4); rect(x - 7.8, z - 7.8, 15.6, 15.6, PAL.block, 1.2); rect(x - 6.6, z - 6.6, 5.4, 3.2, '#9b9a87', 0.8); rect(x + 1, z + 1, 5.6, 4.2, '#777e73', 0.8); }
     rect(-24, 6.8, 18, 16, '#6f86c8', 1.4); rect(36, -54, 18, 18, '#a67c57', 1.4);
     { const [sx, sy] = toScreen(STADIUM_CENTER[0], STADIUM_CENTER[1]); g.fillStyle = '#b3414a'; g.beginPath(); g.ellipse(sx, sy, 52 * scale, 34 * scale, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#4c9a46'; g.fillRect(sx - 30 * scale, sy - 19 * scale, 60 * scale, 38 * scale); g.strokeStyle = '#f2f2e8'; g.lineWidth = Math.max(1, scale * 0.5); g.strokeRect(sx - 30 * scale, sy - 19 * scale, 60 * scale, 38 * scale); g.beginPath(); g.arc(sx, sy, 6 * scale, 0, Math.PI * 2); g.stroke(); }
     { rect(MANSION_CENTER[0] - 20, MANSION_CENTER[1] - 32, 62, 64, '#3f7a47', 3); rect(MANSION_CENTER[0] - 16, MANSION_CENTER[1] - 20, 14, 40, '#e0d2b0'); rect(MANSION_CENTER[0] - 4, MANSION_CENTER[1] - 22, 22, 9, '#e0d2b0'); rect(MANSION_CENTER[0] - 4, MANSION_CENTER[1] + 13, 22, 9, '#e0d2b0'); const [fx, fy] = toScreen(MANSION_CENTER[0] + 13, MANSION_CENTER[1]); g.fillStyle = '#6ec6e6'; g.beginPath(); g.arc(fx, fy, 4 * scale, 0, Math.PI * 2); g.fill(); }

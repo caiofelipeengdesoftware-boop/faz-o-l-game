@@ -14,12 +14,19 @@ O jeito mais simples é hospedar **tudo no Render** (gratuito), no mesmo endere�
 1. Suba o servidor no Render como acima.
 2. No Render, em Environment, crie `ALLOWED_ORIGINS` com o endereço do Netlify (ex.: `https://meujogo.netlify.app`).
 3. No Netlify, em Environment variables, crie `VITE_MULTIPLAYER_URL` com o endereço do Render e faça um novo deploy.
+   Também é possível informar o endereço do Render no campo **Endereço do servidor** em **Sessão online**. Esse campo fica salvo no navegador de cada jogador.
 
-O cliente usa o próprio endereço como servidor online quando `VITE_MULTIPLAYER_URL` não está definido. Isso funciona na Opção A e no desenvolvimento com o proxy do Vite; num site estático do Netlify, é obrigatório apontar a variável para o Render. Depois de mudar a variável, faça um novo deploy do site. O indicador **ONLINE INDISPONÍVEL** significa que o cliente ainda não conseguiu conectar ao servidor.
+O cliente usa o próprio endereço como servidor online quando `VITE_MULTIPLAYER_URL` não está definido. Isso funciona na Opção A e no desenvolvimento com o proxy do Vite; num site estático do Netlify, informe o endereço do Render pela variável ou pelo campo da sessão online. O indicador **ONLINE INDISPONÍVEL** significa que o cliente ainda não conseguiu conectar ao servidor.
+
+## Jogar pela mesma rede (LAN)
+1. No computador que será o anfitrião, abra a pasta do projeto e execute `npm install` e depois `npm start`.
+2. Libere o Node.js na rede privada do Firewall do Windows, se o Windows perguntar.
+3. Os outros jogadores abrem no navegador `http://IP-DO-COMPUTADOR:3001` (por exemplo, `http://192.168.1.10:3001`). O anfitrião usa `http://localhost:3001`.
+4. Em **Sessão online**, deixe o endereço do servidor vazio. Todos estarão usando o mesmo servidor.
 
 ## Testar
 Abra o jogo em duas abas (ou dois aparelhos), escolha **Sessão online → Entrar na cidade** nas duas. Cada uma deve ver o outro jogador.
-Teste local: `npm run build` e depois `npm start`; abra `http://localhost:3001`.
+Teste local no mesmo computador: `npm start` e abra `http://localhost:3001` em duas abas.
 
 ## Voz e chat
 - **Voz:** tecla V (ou direcional → no controle) liga o microfone. O navegador pede permissão uma vez. Só funciona em endereço https (o Render e o Netlify já são). O áudio entre jogadores usa WebRTC com STUN; algumas redes corporativas ou operadoras exigem um servidor TURN.

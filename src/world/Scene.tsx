@@ -26,6 +26,8 @@ import { ShotEffects } from './ShotEffects';
 import { SoundScape } from './SoundScape';
 import { ChaseTarget } from './Chase';
 import { PoliceResponse } from './PoliceResponse';
+import { StreetRobbery } from './StreetRobbery';
+import { Waterfront } from './Waterfront';
 
 export function Scene({ onInteract, enabled }: { onInteract: () => void; enabled: boolean }) {
   const isInside = useGameStore((state) => state.isInside);
@@ -38,11 +40,11 @@ export function Scene({ onInteract, enabled }: { onInteract: () => void; enabled
       <InputManager enabled={enabled && !showQuestBoard} />
       <RigidBody type="fixed" colliders="cuboid" position={[0, -0.6, 0]}><mesh receiveShadow><boxGeometry args={[450, 1.2, 190]} /><meshStandardMaterial color="#393b38" roughness={0.98} /></mesh></RigidBody>
       {isInside ? (interiorKind === 'club' ? <ClubInterior /> : interiorKind === 'shop' ? <ShopInterior /> : <InteriorRoom />) : <>
-        <City /><Stadium /><Mansion /><ShopDoor /><QuestWorld /><StatsTracker /><ShotEffects /><SoundScape /><HouseDoor /><ClubExterior /><PoliceStation onInteract={onInteract} />
+        <Waterfront /><City /><Stadium /><Mansion /><ShopDoor /><QuestWorld /><StatsTracker /><ShotEffects /><SoundScape /><HouseDoor /><ClubExterior /><PoliceStation onInteract={onInteract} />
         <Vehicle /><Traffic />
         <ParkedCar position={[-69, 0.72, -8]} color="#667e84" />
         <ParkedCar position={[69, 0.72, 10]} color="#a84d39" />
-        <Pedestrians /><StoryNpcs onBribe={onInteract} /><ChaseTarget /><PoliceResponse /><Animals /><MissionOfficer /><EvidenceSite /><QuestObjectives /><RemotePlayers />
+        <StreetRobbery /><Pedestrians /><StoryNpcs onBribe={onInteract} /><ChaseTarget /><PoliceResponse /><Animals /><MissionOfficer /><EvidenceSite /><QuestObjectives /><RemotePlayers />
         {[0, 1, 2, 3].map((index) => <FactionEnemy key={index} index={index} />)}
       </>}
       <Player />
